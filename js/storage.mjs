@@ -1,0 +1,200 @@
+const PREFIX = 'ouaw:v1:';
+const PREFS_KEY = PREFIX + 'prefs';
+const PROGRESS_KEY = PREFIX + 'progress';
+
+const VALID_THEMES = new Set(['light', 'sepia', 'dark']);
+const VALID_LEVELS = new Set(['simple', 'intermediate', 'literal']);
+const VALID_RATES = [0.75, 0.9, 1, 1.15];
+
+export const DEFAULT_PREFS = Object.freeze({
+  theme: 'light',
+  fontSize: 20,
+  level: 'simple',
+  showTranslation: false,
+  voiceURI: '',
+  rate: 1,
+  followCues: false
+});
+
+function clampFontSize(value) {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return DEFAULT_PREFS.fontSize;
+  return Math.min(28, Math.max(16, Math.round(num)));
+}
+
+function normalizeRate(value) {
+  const num = Number(value);
+  return VALID_RATES.includes(num) ? num : DEFAULT_PREFS.rate;
+}
+
+function sanitizePrefs(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  return {
+    theme: VALID_THEMES.has(src.theme) ? src.theme : DEFAULT_PREFS.theme,
+    fontSize: clampFontSize(src.fontSize),
+    level: VALID_LEVELS.has(src.level) ? src.level : DEFAULT_PREFS.level,
+    showTranslation: Boolean(src.showTranslation),
+    voiceURI: typeof src.voiceURI === 'string' ? src.voiceURI : DEFAULT_PREFS.voiceURI,
+    rate: normalizeRate(src.rate),
+    followCues: Boolean(src.followCues)
+  };
+}
+
+function sanitizeProgressEntry(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  if (typeof raw.bookId !== 'string' || !raw.bookId
+      || typeof raw.chapterId !== 'string' || !raw.chapterId
+      || typeof raw.pageId !== 'string' || !raw.pageId) {
+    return null;
+  }
+  return {
+    bookId: raw.bookId,
+    chapterId: raw.chapterId,
+    pageId: raw.pageId,
+    blockId: typeof raw.blockId === 'string' ? raw.blockId : '',
+    level: VALID_LEVELS.has(raw.level) ? raw.level : DEFAULT_PREFS.level,
+    updatedAt: Number.isFinite(raw.updatedAt) ? raw.updatedAt : 0
+  };
+}
+
+function probeStorage(storage) {
+  if (!storage) return false;
+  try {
+    const key = PREFIX + 'probe';
+    storage.setItem(key, '1');
+    const ok = storage.getItem(key) === '1';
+    storage.removeItem(key);
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Create a resilient local storage adapter for preferences and reading progress.
+ * Never throws when storage is unavailable, blocked, full, or corrupted.
+ */
+export function createStore(storage = globalThis.localStorage) {
+  const available = probeStorage(storage);
+  let memoryPrefs = { ...DEFAULT_PREFS };
+  let memoryProgress = { schemaVersion: 1, lastBookId: '', books: {} };
+
+  function readJson(key) {
+    if (!available) return null;
+    try {
+      const raw = storage.getItem(key);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function writeJson(key, value) {
+    if (!available) return false;
+    try {
+      storage.setItem(key, JSON.stringify(value));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function getPreferences() {
+    const stored = readJson(PREFS_KEY);
+    if (!stored) return { ...memoryPrefs };
+    memoryPrefs = sanitizePrefs(stored);
+    return { ...memoryPrefs };
+  }
+
+  function savePreferences(patch) {
+    const merged = sanitizePrefs({ ...getPreferences(), ...(patch && typeof patch === 'object' ? patch : {}) });
+    memoryPrefs = merged;
+    writeJson(PREFS_KEY, merged);
+    return { ...merged };
+  }
+
+  function getProgress() {
+    const stored = readJson(PROGRESS_KEY);
+    if (!stored || typeof stored !== 'object') {
+      return {
+        schemaVersion: 1,
+        lastBookId: memoryProgress.lastBookId,
+        books: { ...memoryProgress.books }
+      };
+    }
+    const books = {};
+    if (stored.books && typeof stored.books === 'object') {
+      for (const [bookId, entry] of Object.entries(stored.books)) {
+        const clean = sanitizeProgressEntry(entry);
+        if (clean) books[bookId] = clean;
+      }
+    }
+    const lastBookId = typeof stored.lastBookId === 'string' && books[stored.lastBookId]
+      ? stored.lastBookId
+      : '';
+    memoryProgress = { schemaVersion: 1, lastBookId, books };
+    return {
+      schemaVersion: 1,
+      lastBookId,
+      books: { ...books }
+    };
+  }
+
+  function getBookProgress(bookId) {
+    if (!bookId) return null;
+    return getProgress().books[bookId] ?? null;
+  }
+
+  function getLastProgress() {
+    const progress = getProgress();
+    if (progress.lastBookId && progress.books[progress.lastBookId]) {
+      return progress.books[progress.lastBookId];
+    }
+    const entries = Object.values(progress.books).sort((a, b) => b.updatedAt - a.updatedAt);
+    return entries[0] ?? null;
+  }
+
+  function saveProgress(entry) {
+    const current = getProgress();
+    const clean = sanitizeProgressEntry({ ...entry, updatedAt: Date.now() });
+    if (!clean) return current;
+    const next = {
+      schemaVersion: 1,
+      lastBookId: clean.bookId,
+      books: {
+        ...current.books,
+        [clean.bookId]: clean
+      }
+    };
+    memoryProgress = next;
+    writeJson(PROGRESS_KEY, next);
+    return next;
+  }
+
+  return {
+    available,
+    getPreferences,
+    savePreferences,
+    getProgress,
+    getBookProgress,
+    getLastProgress,
+    saveProgress
+  };
+}
+
+/**
+ * Resolve a saved page/block ID safely against a chapter that may have been edited.
+ */
+export function resolveSavedPosition(saved, chapter) {
+  if (!chapter || !Array.isArray(chapter.pages) || !chapter.pages.length) {
+    return { pageIndex: 0, blockId: '' };
+  }
+  const matchedIndex = saved?.pageId
+    ? chapter.pages.findIndex(page => page.id === saved.pageId)
+    : -1;
+  const pageIndex = matchedIndex >= 0 ? matchedIndex : 0;
+  const page = chapter.pages[pageIndex];
+  const hasBlock = saved?.blockId && page.blocks.some(block => block.id === saved.blockId);
+  const blockId = hasBlock ? saved.blockId : (page.blocks[0]?.id ?? '');
+  return { pageIndex, blockId };
+}

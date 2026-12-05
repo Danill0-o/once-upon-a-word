@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#261a20">
+    <title>Leitura · Once Upon a Word</title>
+    <link rel="stylesheet" href="./css/base.css">
+    <script type="module" src="./js/reader.mjs"></script>
+  </head>
+  <body>
+    <header class="app-bar">
+      <div class="app-bar-inner">
+        <a id="nav-back" class="app-bar-back" href="./index.html">← Perfil</a>
+        <div id="header-title" class="app-bar-title">
+          <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 5.5A2.5 2.5 0 0 1 4.5 3H11v16H4.5A2.5 2.5 0 0 0 2 21V5.5Z"/>
+            <path d="M22 5.5A2.5 2.5 0 0 0 19.5 3H13v16h6.5A2.5 2.5 0 0 1 22 21V5.5Z"/>
+          </svg>
+          <span id="header-title-text" lang="en">Once Upon a Word</span>
+        </div>
+        <div class="app-bar-actions">
+          <span id="header-page-pill" class="page-pill" hidden></span>
+          <button id="toggle-settings" type="button" class="icon-pill-btn" aria-label="Ajustes de leitura" aria-expanded="false" aria-controls="settings-panel" hidden>Aa</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="reader">
+      <p id="local-file-help" hidden>Para abrir a biblioteca, execute <code>npm.cmd run dev</code> na pasta do projeto e <a href="http://127.0.0.1:4173/once-upon-a-word/reader.html">abra o leitor no servidor local</a>.</p>
+      <script>
+        if (window.location.protocol === 'file:') {
+          document.getElementById('local-file-help').hidden = false;
+        }
+      </script>
+
+      <p id="status" role="status" aria-live="polite"></p>
+
+      <section id="view-library" aria-label="Biblioteca" hidden>
+        <div class="section-intro">
+          <p class="eyebrow">Sua estante</p>
+          <h1>Biblioteca</h1>
+          <div class="filigree" aria-hidden="true">
+            <svg viewBox="0 0 160 20" fill="none">
+              <path d="M10 10h54M96 10h54" stroke="currentColor" stroke-opacity=".4" stroke-width="1"/>
+              <path d="M80 3l1.9 5.1L87 10l-5.1 1.9L80 17l-1.9-5.1L73 10l5.1-1.9L80 3Z" fill="currentColor" fill-opacity=".8"/>
+            </svg>
+          </div>
+        </div>
+
+        <section id="resume-card" class="resume-card" hidden>
+          <div class="resume-ribbon" aria-hidden="true"></div>
+          <div class="resume-content">
+            <p class="eyebrow">Continuar de onde parou</p>
+            <p id="resume-meta" class="resume-meta"></p>
+          </div>
+          <button id="resume-btn" type="button" class="primary-btn">Continuar leitura</button>
+        </section>
+
+        <div id="book-list" class="book-grid"></div>
+      </section>
+
+      <section id="view-book" aria-label="Detalhes da obra" hidden>
+        <div id="book-header" class="book-header"></div>
+        <div class="filigree filigree--section" aria-hidden="true">
+          <svg viewBox="0 0 160 20" fill="none">
+            <path d="M10 10h54M96 10h54" stroke="currentColor" stroke-opacity=".35" stroke-width="1"/>
+            <path d="M80 3l1.9 5.1L87 10l-5.1 1.9L80 17l-1.9-5.1L73 10l5.1-1.9L80 3Z" fill="currentColor" fill-opacity=".75"/>
+          </svg>
+        </div>
+        <h2>Sumário</h2>
+        <ol id="chapter-list" class="chapter-list"></ol>
+      </section>
+
+      <section id="view-reader" aria-label="Leitura" hidden>
+        <section id="settings-panel" class="settings-panel" aria-label="Preferências de leitura" hidden>
+          <div class="setting-row">
+            <span class="setting-label">Tema</span>
+            <div class="segmented" role="group" aria-label="Tema visual">
+              <button type="button" data-theme-choice="light">Claro</button>
+              <button type="button" data-theme-choice="sepia">Sépia</button>
+              <button type="button" data-theme-choice="dark">Escuro</button>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <span class="setting-label">Tamanho do texto</span>
+            <div class="font-controls">
+              <button id="font-dec" type="button" aria-label="Diminuir fonte">A−</button>
+              <span id="font-size-label">20 px</span>
+              <button id="font-inc" type="button" aria-label="Aumentar fonte">A+</button>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <label><input id="translation" type="checkbox"> Mostrar português em todos os blocos</label>
+          </div>
+
+          <div class="setting-row setting-row--stack">
+            <label>Voz do dispositivo <select id="voice-select"></select></label>
+            <label>Velocidade
+              <select id="rate-select">
+                <option value="0.75">0,75×</option>
+                <option value="0.9">0,9×</option>
+                <option value="1">1,0×</option>
+                <option value="1.15">1,15×</option>
+              </select>
+            </label>
+          </div>
+
+          <p id="storage-notice" class="storage-notice" hidden>
+            Armazenamento local indisponível neste navegador. Suas preferências valem apenas nesta sessão.
+          </p>
+        </section>
+
+        <header class="chapter-opener">
+          <p id="chapter-eyebrow" class="eyebrow"></p>
+          <h1 id="chapter-heading"></h1>
+          <div class="filigree" aria-hidden="true">
+            <svg viewBox="0 0 160 20" fill="none">
+              <path d="M12 10h52M96 10h52" stroke="currentColor" stroke-opacity=".4" stroke-width="1"/>
+              <path d="M80 3l1.9 5.1L87 10l-5.1 1.9L80 17l-1.9-5.1L73 10l5.1-1.9L80 3Z" fill="currentColor" fill-opacity=".8"/>
+            </svg>
+          </div>
+        </header>
+
+        <div class="reading-controls">
+          <div class="level-tabs" role="group" aria-label="Versão de leitura">
+            <button type="button" data-level="simple">Simples</button>
+            <button type="button" data-level="intermediate">Intermediário</button>
+            <button type="button" data-level="literal">Integral</button>
+          </div>
+
+          <div class="reading-subcontrols">
+            <button id="toggle-translation" type="button" class="translation-toggle" aria-pressed="false">
+              <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 6h10M9 4v2m0 0c0 4.5-2.5 8-5 10m2-4c1.3 1.7 3 3.2 5 4"/>
+                <path d="m13 20 4-10 4 10m-6.8-3h5.6"/>
+              </svg>
+              <span id="toggle-translation-label">Mostrar tradução</span>
+            </button>
+            <p class="reading-hint">Toque nas palavras sublinhadas para ouvir a pronúncia e ver o sentido.</p>
+          </div>
+        </div>
+
+        <div id="selection-bar" class="selection-bar" hidden>
+          <button id="help-selection" type="button">Ver ajuda da seleção</button>
+          <button id="speak-selection" type="button" class="primary-btn">Ouvir seleção</button>
+        </div>
+
+        <article id="passage" lang="en"></article>
+
+        <section id="page-glossary" class="page-glossary" aria-label="Vocabulário desta página" hidden>
+          <h2>Vocabulário e pronúncia desta página</h2>
+          <div id="glossary-pills" class="glossary-pills"></div>
+        </section>
+
+        <nav class="page-nav" aria-label="Páginas">
+          <button id="prev" type="button">← Anterior</button>
+          <span id="position" class="page-counter"></span>
+          <button id="next" type="button">Próxima →</button>
+        </nav>
+
+        <section id="chapter-end" class="chapter-end" hidden>
+          <p class="eyebrow">Fim do capítulo</p>
+          <p id="chapter-end-text" class="chapter-end-title"></p>
+          <div class="chapter-end-actions">
+            <button id="next-chapter" type="button" class="primary-btn" hidden>Próximo capítulo</button>
+            <button id="end-to-book" type="button">Voltar ao sumário</button>
+            <button id="end-to-library" type="button">Ir para a biblioteca</button>
+          </div>
+        </section>
+      </section>
+    </main>
+
+    <aside id="audio-bar" class="audio-bar" aria-label="Controles de narração" hidden>
+      <audio id="track" preload="metadata" aria-label="Narração da página" hidden></audio>
+      <div class="audio-inner">
+        <div id="mp3-controls" class="mp3-controls" hidden>
+          <div class="audio-progress">
+            <input id="mp3-seek" type="range" min="0" max="100" value="0" aria-label="Posição da narração">
+            <span id="mp3-time">0:00 / 0:00</span>
+          </div>
+          <div class="audio-transport">
+            <button id="audio-rate-btn" type="button" class="rate-pill" aria-label="Alterar velocidade da narração">1×</button>
+            <button id="mp3-back" type="button" class="transport-btn" aria-label="Retroceder 10 segundos">−10s</button>
+            <button id="mp3-play" type="button" class="hero-play-btn" data-playing="false" aria-pressed="false" aria-label="Ouvir narração">
+              <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
+                <path d="M8 5.5v13l10.5-6.5L8 5.5Z"/>
+              </svg>
+              <svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
+                <path d="M7 5.5h3.5v13H7v-13Zm6.5 0H17v13h-3.5v-13Z"/>
+              </svg>
+            </button>
+            <button id="mp3-forward" type="button" class="transport-btn" aria-label="Avançar 10 segundos">+10s</button>
+            <button id="mp3-replay" type="button" class="transport-btn" aria-label="Reiniciar narração">Reiniciar</button>
+          </div>
+          <label id="follow-cues-wrap" class="follow-cues" hidden>
+            <input id="follow-cues" type="checkbox"> Acompanhar texto
+          </label>
+        </div>
+
+        <div id="speech-controls" class="speech-controls" hidden>
+          <button id="audio-rate-speech-btn" type="button" class="rate-pill" aria-label="Alterar velocidade da voz">1×</button>
+          <button id="speak" type="button" class="primary-btn" hidden>Ouvir página</button>
+          <button id="speech-pause" type="button" hidden>Pausar</button>
+          <button id="stop" type="button" hidden>Parar</button>
+        </div>
+
+        <div class="audio-footer">
+          <span id="audio-status" role="status"></span>
+          <button id="pronounce" type="button" class="pronounce-pill" disabled>Ouvir seleção</button>
+        </div>
+      </div>
+    </aside>
+
+    <aside id="help-panel" class="help-panel" role="dialog" aria-modal="false" aria-labelledby="help-title" hidden>
+      <div class="help-handle" aria-hidden="true"></div>
+      <div class="help-header">
+        <span id="help-badge" class="help-badge"></span>
+        <button id="help-close" type="button" aria-label="Fechar ajuda">×</button>
+      </div>
+      <h2 id="help-title"></h2>
+      <div id="help-body" class="help-body"></div>
+    </aside>
+
+    <dialog id="lightbox" class="lightbox" aria-label="Ilustração ampliada">
+      <button id="lightbox-close" type="button" aria-label="Fechar imagem">×</button>
+      <img id="lightbox-img" alt="">
+      <p id="lightbox-caption"></p>
+    </dialog>
+  </body>
+</html>

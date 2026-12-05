@@ -1,0 +1,58 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Once Upon a Word · terminology",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "bookId",
+    "terms"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "bookId": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+    },
+    "terms": {
+      "type": "array",
+      "minItems": 0,
+      "items": {
+        "type": "object",
+        "required": [
+          "pt",
+          "en",
+          "status"
+        ],
+        "properties": {
+          "pt": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "en": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "pronunciation": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "note": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "status": {
+            "enum": [
+              "approved",
+              "provisional"
+            ]
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

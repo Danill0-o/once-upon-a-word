@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "demo",
+  "title": "A janela da biblioteca",
+  "description": "Conto demonstrativo original do aplicativo.",
+  "contentRevision": 1,
+  "terminology": "terminology.json",
+  "chapters": [
+    {
+      "id": "ch-001",
+      "title": "Dois clarões",
+      "path": "chapters/ch-001.json"
+    }
+  ]
+}

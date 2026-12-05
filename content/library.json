@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "books": [
+    {
+      "id": "fanfic",
+      "path": "books/fanfic/book.json"
+    },
+    {
+      "id": "demo",
+      "path": "books/demo/book.json"
+    }
+  ]
+}

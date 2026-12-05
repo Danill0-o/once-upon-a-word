@@ -1,0 +1,48 @@
+# Once Upon a Word
+
+Biblioteca pessoal para ler ficção em inglês com apoio em português. A prévia local abre no perfil da leitora. Em **Abrir leitura**, escolha a obra, o capítulo e o nível, leia com tradução opcional e ouça a faixa disponível.
+
+## Abrir a prévia
+
+Com Node.js e npm, execute `npm run dev` nesta pasta e abra [o perfil](http://127.0.0.1:4173/once-upon-a-word/). Encerre com Ctrl+C. Esta etapa usa apenas módulos nativos do Node.js. A prévia usa o subcaminho previsto para uma futura hospedagem estática.
+
+O perfil usa a imagem local em `assets/profile/avatar.png`. O CSS enquadra o rosto em um círculo e preserva o arquivo original. A dedicatória pode ser editada em `index.html`. O uso aprovado nesta etapa é o perfil local. Antes de qualquer publicação, confirmar separadamente a inclusão do retrato e da obra.
+
+## Roteiro por etapa
+
+O [guia de geração de áudio](docs/AUDIO_GENERATION.md) orienta desde a criação do recurso Google Cloud até a escuta da primeira página. Para começar sem conta Google Cloud, rode `npm ci` e `npm run audio:generate -- content/books/demo/chapters/ch-001.json --page p001 --dry-run` com Node.js 22.13 ou superior.
+
+Cada linha descreve uma entrega que pode ser implementada e verificada em uma sessão. A numeração A1–C2 subdivide as fases da [especificação de produto](docs/PRODUCT_SPEC.md).
+
+| Etapa | Entrega | Como verificar |
+| --- | --- | --- |
+| 0 · Organização | Prévia do perfil com avatar, documentação e servidor local | Abrir o perfil no subcaminho e carregar o retrato |
+| A1 · Conteúdo de demonstração | Schemas v1 de catálogo, livro e capítulo, terminologia e capítulo demonstrativo original de duas páginas | Rodar o validador e seus testes. Conferir IDs, três versões por bloco, traduções, âncoras e referências relativas |
+| A2 · Biblioteca e leitor | Início com acesso ao perfil, catálogo, obra, sumário e páginas editoriais | Abrir o capítulo pelo catálogo, avançar e voltar, chegar ao fim e alternar o nível mantendo o bloco |
+| A3 · Preferências e retomada | Tradução por bloco, original PT, temas, tamanho de letra e progresso local | Reabrir na posição salva. Conferir a leitura com armazenamento indisponível e testar a largura de 360 px |
+| A4 · Ajuda contextual | Glossário por ocorrência, seleção de palavras e trechos e ajuda por frase | Verificar termos repetidos, expressões, seleção parcial, várias frases e operação por teclado |
+| A5 · Áudio do leitor | Web Speech para palavra, frase e página, player MP3 opcional com retorno à voz do aparelho | Trocar de página ou nível durante o áudio e testar arquivo ausente e dispositivo sem voz |
+| B1 · Instalação | Manifesto, ícones próprios, service worker e instalação | Testar no subcaminho e abrir em modo instalado no Android e no iPhone |
+| B2 · Capítulos offline | Download explícito, atualização e remoção de capítulos | Ler em modo avião após download e preservar a cópia anterior se uma atualização falhar |
+| C1 · Produção de áudio | CLI de estimativa, um provedor escolhido após amostra e hash por versão de página | Rodar a simulação sem rede e detectar narração desatualizada após editar o texto |
+| C2 · Áudio offline | Download de MP3 por nível e busca na faixa baixada | Ouvir e avançar no arquivo em modo avião, inclusive após reabrir |
+
+## Ponto de retomada
+
+As etapas **A1, A2, A3, A4 e A5** da Fase A estão implementadas com o novo design mobile-first de edição especial ("Edição Encantada de Valenda") em `index.html`, `reader.html`, `js/reader.mjs`, `js/glossary.mjs`, `js/storage.mjs`, `js/speech.mjs`, `js/audio-player.mjs` e `css/base.css`, mantendo total compatibilidade com o contrato JSON v1.
+
+- **Identidade visual e leitura no celular:** frontispício dedicado com retrato e dedicatória em `index.html`, barra superior fixa em veludo escuro com acesso rápido a ajustes (`Aa`), abas segmentadas de versão (`Simples`, `Intermediário`, `Integral`), ilustrações integradas à página (`mix-blend-mode: multiply` nos temas claros e paspatur quente no tema escuro) com ampliação em `<dialog>`, e doca fixa de áudio com botão central de reprodução, troca rápida de velocidade (`0,75×` a `1,15×`), barra de progresso e escuta por bloco, frase ou seleção.
+- **Mídia do Capítulo 1 integrada:** `content/books/fanfic/chapters/ch-001.json` (revisão 37) conta com as 9 ilustrações em WebP (`content/books/fanfic/illustrations/ch-001-p001.webp` a `p009.webp`) e as 27 faixas MP3 narradas (`content/books/fanfic/audio/ch-001-p001-*.mp3` a `p009-*.mp3`, voz `en-GB-Chirp3-HD-Gacrux`), validadas junto ao catálogo.
+- **Contraste e acessibilidade:** auditoria automatizada em `tests/contrast.test.mjs` garante contraste WCAG AAA para o texto principal e WCAG AA para textos secundários, traduções, acentos e controles nos temas **Claro**, **Sépia** e **Escuro**.
+- **Publicação GitHub Pages:** o proprietário autorizou a publicação pública do aplicativo com o Capítulo 1 (texto, 9 ilustrações e 27 faixas MP3) e o retrato do perfil; `content/library.json` exibe a obra em primeiro lugar e `.github/workflows/pages.yml` valida o conteúdo, executa `npm test` e publica apenas os arquivos estáticos em `_site/` (sem `private/`, `.docx`, `.audio-work/`, `.env` ou scripts).
+- **Ideias de design:** as duas referências visuais anteriores seguem arquivadas em `private/design-references/`.
+
+Seguem pendentes no roteiro: a etapa **B1/B2** (manifesto, ícones, service worker e downloads offline), **C2** (áudio offline com suporte a Range/Blob) e a verificação em aparelhos reais Android e iOS.
+
+O manuscrito e as ilustrações incorporadas estão no Word em `docs/` (ignorado pelo Git). O preparo editorial da obra usará um capítulo por vez.
+
+## Contrato verificado
+
+Na pasta do projeto, use `npm ci` para instalar as dependências de desenvolvimento. Execute `npm run validate:content` para conferir o catálogo e obter a cobertura por nível. Execute `npm test` para testar o exemplo do manual e casos de erro de conteúdo e mídia. Use `npm run audio:text -- content/books/demo/chapters/ch-001.json p001 simple` para obter o roteiro e seu hash.
+
+Os schemas JSON v1 são validados localmente com Ajv. As verificações entre arquivos usam Node.js. Os blocos têm IDs únicos por capítulo, as frases têm IDs locais ao nível do bloco e as ênfases têm intervalos UTF-16. Uma faixa corresponde a uma página e um nível. Marcas de bloco medidas são opcionais. Nenhuma chave de provedor é necessária. A conferência estrutural passou nos três níveis da amostra. Os testes cobrem também uma segunda instalação por dados, caminhos, campos obrigatórios, âncoras repetidas, ênfases, ausência de mídia, hash e marcas sobrepostas.

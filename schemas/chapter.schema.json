@@ -1,0 +1,407 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Once Upon a Word · chapter",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "bookId",
+    "id",
+    "title",
+    "number",
+    "contentRevision",
+    "pages"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "bookId": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^ch-[0-9]{3,}$"
+    },
+    "title": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "number": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "contentRevision": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "authorNotes": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "pages": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/definitions/page"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "definitions": {
+    "range": {
+      "type": "object",
+      "required": [
+        "start",
+        "end"
+      ],
+      "properties": {
+        "start": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "end": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "sentence": {
+      "type": "object",
+      "required": [
+        "id",
+        "text",
+        "pt"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^s[0-9]{2,}$"
+        },
+        "text": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "pt": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "emphasis": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/definitions/range"
+          }
+        },
+        "ptEmphasis": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/definitions/range"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "entry": {
+      "type": "object",
+      "required": [
+        "sentenceId",
+        "surface",
+        "pt"
+      ],
+      "properties": {
+        "sentenceId": {
+          "type": "string",
+          "pattern": "^s[0-9]{2,}$"
+        },
+        "surface": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "occurrence": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "start": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "end": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "pt": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "lemma": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "example": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "examplePt": {
+          "type": "string",
+          "pattern": "\\S"
+        }
+      },
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": [
+            "occurrence"
+          ]
+        },
+        {
+          "required": [
+            "start",
+            "end"
+          ]
+        }
+      ],
+      "dependencies": {
+        "start": [
+          "end"
+        ],
+        "end": [
+          "start"
+        ],
+        "examplePt": [
+          "example"
+        ]
+      }
+    },
+    "version": {
+      "type": "object",
+      "required": [
+        "sentences",
+        "glossary"
+      ],
+      "properties": {
+        "sentences": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/definitions/sentence"
+          }
+        },
+        "glossary": {
+          "type": "array",
+          "minItems": 0,
+          "items": {
+            "$ref": "#/definitions/entry"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "block": {
+      "type": "object",
+      "required": [
+        "id",
+        "originalPt",
+        "versions"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^b[0-9]{3,}$"
+        },
+        "originalPt": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "originalEmphasis": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/definitions/range"
+          }
+        },
+        "versions": {
+          "type": "object",
+          "required": [
+            "simple",
+            "intermediate",
+            "literal"
+          ],
+          "properties": {
+            "simple": {
+              "$ref": "#/definitions/version"
+            },
+            "intermediate": {
+              "$ref": "#/definitions/version"
+            },
+            "literal": {
+              "$ref": "#/definitions/version"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "illustration": {
+      "type": "object",
+      "required": [
+        "id",
+        "src",
+        "alt",
+        "placement"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^i[0-9]{3,}$"
+        },
+        "src": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "alt": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "placement": {
+          "enum": [
+            "before",
+            "afterBlock"
+          ]
+        },
+        "afterBlockId": {
+          "type": "string",
+          "pattern": "^b[0-9]{3,}$"
+        }
+      },
+      "additionalProperties": false,
+      "if": {
+        "properties": {
+          "placement": {
+            "const": "afterBlock"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "afterBlockId"
+        ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "afterBlockId"
+          ]
+        }
+      }
+    },
+    "cue": {
+      "type": "object",
+      "required": [
+        "blockId",
+        "startMs",
+        "endMs"
+      ],
+      "properties": {
+        "blockId": {
+          "type": "string",
+          "pattern": "^b[0-9]{3,}$"
+        },
+        "startMs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "endMs": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "track": {
+      "type": "object",
+      "required": [
+        "src",
+        "voice",
+        "provider",
+        "textHash"
+      ],
+      "properties": {
+        "src": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "voice": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "provider": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "textHash": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}$"
+        },
+        "cues": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/definitions/cue"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "page": {
+      "type": "object",
+      "required": [
+        "id",
+        "illustrations",
+        "audio",
+        "blocks"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^p[0-9]{3,}$"
+        },
+        "illustrations": {
+          "type": "array",
+          "minItems": 0,
+          "items": {
+            "$ref": "#/definitions/illustration"
+          }
+        },
+        "audio": {
+          "type": "object",
+          "required": [],
+          "properties": {
+            "simple": {
+              "$ref": "#/definitions/track"
+            },
+            "intermediate": {
+              "$ref": "#/definitions/track"
+            },
+            "literal": {
+              "$ref": "#/definitions/track"
+            }
+          },
+          "additionalProperties": false
+        },
+        "blocks": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/definitions/block"
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

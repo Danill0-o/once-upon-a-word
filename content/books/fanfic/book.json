@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "fanfic",
+  "title": "Obra sem título (provisório)",
+  "contentRevision": 37,
+  "terminology": "terminology.json",
+  "chapters": [
+    {
+      "id": "ch-001",
+      "title": "Capítulo 1",
+      "path": "chapters/ch-001.json"
+    }
+  ]
+}

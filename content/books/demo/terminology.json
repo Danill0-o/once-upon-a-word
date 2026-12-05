@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "bookId": "demo",
+  "terms": [
+    {
+      "pt": "Lia",
+      "en": "Lia",
+      "status": "approved"
+    }
+  ]
+}

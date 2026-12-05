@@ -1,0 +1,9 @@
+node_modules/
+private/
+docs/*.docx
+.env
+.env.*
+!.env.example
+**/.audio-work/
+*.mp3.*.tmp
+*.json.*.tmp

@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 1,
+  "bookId": "fanfic",
+  "terms": [
+    {
+      "pt": "Arco da Valorosa",
+      "en": "Valory Arch",
+      "status": "provisional",
+      "note": "Forma inglesa corroborada por referências da série; conferir com a autora."
+    },
+    {
+      "pt": "pedra do contentamento",
+      "en": "mirth stone",
+      "status": "provisional",
+      "note": "Nome da pedra no universo original; conferir com a autora."
+    },
+    {
+      "pt": "Caos",
+      "en": "Chaos",
+      "status": "provisional",
+      "note": "Nome inglês do personagem."
+    },
+    {
+      "pt": "arcano",
+      "en": "Fate",
+      "status": "provisional",
+      "note": "Termo do universo da série, com inicial maiúscula em inglês."
+    },
+    {
+      "pt": "Príncipe de Copas",
+      "en": "Prince of Hearts",
+      "status": "provisional",
+      "note": "Título de Jacks."
+    },
+    {
+      "pt": "Grande norte",
+      "en": "Magnificent North",
+      "status": "provisional",
+      "note": "Forma inglesa do local; grafia portuguesa preservada em originalPt."
+    },
+    {
+      "pt": "Tempo",
+      "en": "Time",
+      "status": "provisional",
+      "note": "Entidade personificada; inicial maiúscula preservada."
+    },
+    {
+      "pt": "Hollow",
+      "en": "Hollow",
+      "status": "provisional",
+      "note": "Mantido conforme a fonte; confirmar se a autora prefere “the Hollow”."
+    },
+    {
+      "pt": "Valenda",
+      "en": "Valenda",
+      "status": "provisional",
+      "note": "Nome preservado; pronúncia a conferir."
+    },
+    {
+      "pt": "Evangeline",
+      "en": "Evangeline",
+      "status": "provisional",
+      "note": "Nome preservado conforme a fonte."
+    },
+    {
+      "pt": "Liana",
+      "en": "Liana",
+      "status": "provisional",
+      "note": "Nome preservado conforme a fonte."
+    },
+    {
+      "pt": "Jacks",
+      "en": "Jacks",
+      "status": "provisional",
+      "note": "Nome preservado conforme a fonte."
+    },
+    {
+      "pt": "Luc",
+      "en": "Luc",
+      "status": "provisional",
+      "note": "Nome preservado conforme a fonte."
+    },
+    {
+      "pt": "Apollo",
+      "en": "Apollo",
+      "status": "provisional",
+      "note": "Nome preservado conforme a fonte."
+    },
+    {
+      "pt": "Donatella",
+      "en": "Donatella",
+      "status": "provisional",
+      "note": "Nome preservado conforme a fonte."
+    }
+  ]
+}

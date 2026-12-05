@@ -1,0 +1,336 @@
+{
+  "schemaVersion": 1,
+  "bookId": "demo",
+  "id": "ch-001",
+  "title": "Dois clarões",
+  "number": 1,
+  "contentRevision": 1,
+  "pages": [
+    {
+      "id": "p001",
+      "illustrations": [],
+      "audio": {},
+      "blocks": [
+        {
+          "id": "b001",
+          "originalPt": "Do outro lado da praça, a luz da biblioteca ainda estava acesa.",
+          "versions": {
+            "simple": {
+              "sentences": [
+                {
+                  "id": "s01",
+                  "text": "The library was across the square.",
+                  "pt": "A biblioteca ficava do outro lado da praça."
+                },
+                {
+                  "id": "s02",
+                  "text": "Its light was still on.",
+                  "pt": "Sua luz ainda estava acesa."
+                }
+              ],
+              "glossary": [
+                {
+                  "sentenceId": "s02",
+                  "surface": "still on",
+                  "occurrence": 1,
+                  "pt": "ainda acesa"
+                }
+              ]
+            },
+            "intermediate": {
+              "sentences": [
+                {
+                  "id": "s01",
+                  "text": "Across the square, the library light was still on.",
+                  "pt": "Do outro lado da praça, a luz da biblioteca continuava acesa."
+                }
+              ],
+              "glossary": [
+                {
+                  "sentenceId": "s01",
+                  "surface": "Across the square",
+                  "occurrence": 1,
+                  "pt": "do outro lado da praça"
+                }
+              ]
+            },
+            "literal": {
+              "sentences": [
+                {
+                  "id": "s01",
+                  "text": "Across the square, the library light was still burning.",
+                  "pt": "Do outro lado da praça, a luz da biblioteca ainda ardia."
+                }
+              ],
+              "glossary": [
+                {
+                  "sentenceId": "s01",
+                  "surface": "still burning",
+                  "occurrence": 1,
+                  "pt": "ainda acesa"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "b002",
+          "originalPt": "Lia ergueu a lanterna e esperou. Da janela veio um clarão breve, seguido de outro.",
+          "versions": {
+            "simple": {
+              "sentences": [
+                {
+                  "id": "s01",
+                  "text": "Lia held up her lamp and waited.",
+                  "pt": "Lia ergueu a lanterna e esperou."
+                },
+                {
+                  "id": "s02",
+                  "text": "A light flashed at the window.",
+                  "pt": "Uma luz piscou na janela."
+                },
+                {
+                  "id": "s03",
+                  "text": "Then it flashed again.",
+                  "pt": "Então piscou de novo."
+                }
+              ],
+              "glossary": [
+                {
+                  "sentenceId": "s01",
+                  "surface": "held up",
+                  "occurrence": 1,
+                  "pt": "ergueu"
+                }
+              ]
+            },
+            "intermediate": {
+              "sentences": [
+                {
+                  "id": "s01",
+                  "text": "Lia raised her lamp and waited.",
+                  "pt": "Lia ergueu a lanterna e esperou."
+                },
+                {
+                  "id": "s02",
+                  "text": "A flash came from the window, then another.",
+                  "pt": "Um clarão veio da janela, depois outro."
+                }
+              ],
+              "glossary": [
+                {
+                  "sentenceId": "s02",
+                  "surface": "flash",
+                  "occurrence": 1,
+                  "pt": "clarão"
+                }
+              ]
+            },
+            "literal": {
+              "sentences": [
+                {
+                  "id": "s01",
+                  "text": "Lia held her lantern aloft and waited.",
+                  "pt": "Lia manteve a lanterna erguida e esperou."
+                },
+                {
+                  "id": "s02",
+                  "text": "From the window came a brief flash, followed by another.",
+                  "pt": "Da janela veio um clarão breve, seguido de outro."
+                }
+              ],
+              "glossary": [
+                {
+                  "sentenceId": "s01",
+                  "surface": "aloft",
+                  "occurrence": 1,
+                  "pt": "no alto"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "p002",
+      "illustrations": [],
+      "audio": {},
+      "blocks": [
+        {
+          "id": "b003",
+          "originalPt": "Duas vezes. Era a resposta que tinham combinado, embora já se passassem tantos anos.",
+          "versions": {
+            "simple": {
+              "sentences": [
+                {
+                  "id": "s01",
+                  "text": "Twice.",
+                  "pt": "Duas vezes.",
+                  "emphasis": [
+                    {
+                      "start": 0,
+                      "end": 5
+                    }
+                  ]
+                },
+                {
+                  "id": "s02",
+                  "text": "It was their old signal.",
+                  "pt": "Era o antigo sinal delas."
+                },
+                {
+                  "id": "s03",
+                  "text": "They had chosen it many years ago.",
+                  "pt": "Elas o tinham escolhido muitos anos antes."
+                }
+              ],
+              "glossary": [
+                {
+                  "sentenceId": "s01",
+                  "surface": "Twice",
+                  "occurrence": 1,
+                  "pt": "duas vezes"
+                }
+              ]
+            },
+            "intermediate": {
+              "sentences": [
+                {
+                  "id": "s01",
+                  "text": "Twice.",
+                  "pt": "Duas vezes.",
+                  "emphasis": [
+                    {
+                      "start": 0,
+                      "end": 5
+                    }
+                  ]
+                },
+                {
+                  "id": "s02",
+                  "text": "It was the signal they had agreed on years ago.",
+                  "pt": "Era o sinal que elas haviam combinado anos antes."
+                }
+              ],
+              "glossary": [
+                {
+                  "sentenceId": "s02",
+                  "surface": "agreed on",
+                  "occurrence": 1,
+                  "pt": "combinaram"
+                }
+              ]
+            },
+            "literal": {
+              "sentences": [
+                {
+                  "id": "s01",
+                  "text": "Twice.",
+                  "pt": "Duas vezes.",
+                  "emphasis": [
+                    {
+                      "start": 0,
+                      "end": 5
+                    }
+                  ]
+                },
+                {
+                  "id": "s02",
+                  "text": "It was the answer they had agreed on, though so many years had passed.",
+                  "pt": "Era a resposta que elas tinham combinado, embora tantos anos tivessem passado."
+                }
+              ],
+              "glossary": [
+                {
+                  "sentenceId": "s02",
+                  "surface": "though",
+                  "occurrence": 1,
+                  "pt": "embora"
+                }
+              ]
+            }
+          },
+          "originalEmphasis": [
+            {
+              "start": 0,
+              "end": 10
+            }
+          ]
+        },
+        {
+          "id": "b004",
+          "originalPt": "Lia apagou a lanterna. Pela primeira vez naquela noite, atravessou a praça sem pressa para encontrar a irmã.",
+          "versions": {
+            "simple": {
+              "sentences": [
+                {
+                  "id": "s01",
+                  "text": "Lia turned off her lamp.",
+                  "pt": "Lia apagou a lanterna."
+                },
+                {
+                  "id": "s02",
+                  "text": "For the first time that night, she crossed the square slowly to meet her sister.",
+                  "pt": "Pela primeira vez naquela noite, ela atravessou a praça devagar para se encontrar com a irmã."
+                }
+              ],
+              "glossary": [
+                {
+                  "sentenceId": "s01",
+                  "surface": "turned off",
+                  "occurrence": 1,
+                  "pt": "apagou"
+                }
+              ]
+            },
+            "intermediate": {
+              "sentences": [
+                {
+                  "id": "s01",
+                  "text": "Lia put out her lamp.",
+                  "pt": "Lia apagou a lanterna."
+                },
+                {
+                  "id": "s02",
+                  "text": "For the first time that night, she took her time crossing the square to meet her sister.",
+                  "pt": "Pela primeira vez naquela noite, ela atravessou a praça sem pressa para encontrar a irmã."
+                }
+              ],
+              "glossary": [
+                {
+                  "sentenceId": "s02",
+                  "surface": "took her time",
+                  "occurrence": 1,
+                  "pt": "foi sem pressa"
+                }
+              ]
+            },
+            "literal": {
+              "sentences": [
+                {
+                  "id": "s01",
+                  "text": "Lia extinguished her lantern.",
+                  "pt": "Lia apagou a lanterna."
+                },
+                {
+                  "id": "s02",
+                  "text": "For the first time that night, she crossed the square unhurriedly to meet her sister.",
+                  "pt": "Pela primeira vez naquela noite, ela atravessou a praça sem se apressar para encontrar a irmã."
+                }
+              ],
+              "glossary": [
+                {
+                  "sentenceId": "s02",
+                  "surface": "unhurriedly",
+                  "occurrence": 1,
+                  "pt": "sem pressa"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
