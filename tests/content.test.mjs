@@ -3,6 +3,8 @@ import test from 'node:test';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { demoLibrary as library } from '../test-support/demo-library.mjs';
 import path from 'node:path';
+import sharp from 'sharp';
+import { chapterMedia } from '../js/offline.mjs';
 import { anchor, narration, textHash, validateCatalog } from '../scripts/validate-content.mjs';
 
 const demo = new URL('../content/', import.meta.url);
@@ -51,6 +53,8 @@ const invalid = [
   ['referência de imagem inexistente', c => { c.pages[0].illustrations = [{id:'i001',src:'../illustrations/ch-001-p001.webp',alt:'Janela',placement:'before'}]; }],
   ['bloco de ilustração inexistente', c => { c.pages[0].illustrations = [{id:'i001',src:'../illustrations/ch-001-p001.webp',alt:'Janela',placement:'afterBlock',afterBlockId:'b999'}]; }],
   ['caminho externo', c => { c.pages[0].illustrations = [{id:'i001',src:'../../outro.webp',alt:'Janela',placement:'before'}]; }],
+  ['imagem compartilhada de outro capítulo', c => { c.pages[0].illustrations = [{id:'i001',src:'../illustrations/ch-002-art-01.webp',alt:'Janela',placement:'before'}]; }],
+  ['subpasta disfarçada no nome compartilhado', c => { c.pages[0].illustrations = [{id:'i001',src:'../illustrations/ch-001-art/../../fora.webp',alt:'Janela',placement:'before'}]; }],
   ['capítulo com outro número', c => { c.number = 2; }]
 ];
 for (const [label, change] of invalid) {
@@ -63,6 +67,28 @@ for (const [label, change] of invalid) {
     await assert.rejects(validateCatalog(root));
   });
 }
+
+test('a mesma ilustração pode abrir uma página e aparecer após um bloco em outra, com um só download', async t => {
+  const root = await library(t);
+  const file = path.join(root, sample);
+  const chapter = await load(file);
+  const src = '../illustrations/ch-001-art-01.webp';
+  const illustration = { id: 'i001', src, alt: 'Janela' };
+  chapter.pages[0].illustrations = [{ ...illustration, placement: 'before' }];
+  chapter.pages[1].illustrations = [{ ...illustration, placement: 'afterBlock', afterBlockId: chapter.pages[1].blocks[0].id }];
+  await writeFile(file, JSON.stringify(chapter));
+  const directorio = path.join(root, 'books/demo/illustrations');
+  await mkdir(directorio);
+  const shared = path.join(directorio, 'ch-001-art-01.webp');
+  const webp = await sharp({ create: { width: 10, height: 10, channels: 3, background: 'grey' } }).webp().toBuffer();
+  await writeFile(shared, webp);
+  await validateCatalog(root);
+  const files = chapterMedia(chapter, new URL('https://example.test/once-upon-a-word/content/' + sample), []);
+  assert.deepEqual([...files], [[new URL(src + '?rev=' + chapter.contentRevision,
+    'https://example.test/once-upon-a-word/content/' + sample).href, 'image']]);
+  await writeFile(shared, webp.subarray(0, 16));
+  await assert.rejects(validateCatalog(root), /WebP inválido/);
+});
 
 test('confere índice e livro ao instalar um segundo capítulo sem alterar código', async t => {
   const root = await library(t);

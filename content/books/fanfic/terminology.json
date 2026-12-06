@@ -91,6 +91,30 @@
       "en": "Donatella",
       "status": "provisional",
       "note": "Nome preservado conforme a fonte."
+    },
+    {
+      "pt": "Gazzeta do Sussurro",
+      "en": "Whisper Gazette",
+      "status": "provisional",
+      "note": "Grafia em português preservada no original; denominação inglesa a confirmar com a autora. Usada no desfecho do capítulo 2."
+    },
+    {
+      "pt": "Lenda",
+      "en": "Legend",
+      "status": "provisional",
+      "note": "Nome próprio usado no contexto de Caraval. Confirmar se já existe entrada no índice."
+    },
+    {
+      "pt": "Maximillian's Curiosities, Whimsies & Other Odditie",
+      "en": "Maximillian's Curiosities, Whimsies & Other Odditie",
+      "status": "provisional",
+      "note": "Nome já em inglês; preservada a grafia fornecida pela autora. Não corrigir sem confirmação."
+    },
+    {
+      "pt": "Mabel 's Baked Delights",
+      "en": "Mabel's Baked Delights",
+      "status": "provisional",
+      "note": "Apenas normalizado o espaço do apóstrofo na edição inglesa; originalPt intacto."
     }
   ]
 }

@@ -3,6 +3,7 @@ import { readFile, realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import Ajv from 'ajv';
+import sharp from 'sharp';
 import { narration } from '../js/narration.mjs';
 export { narration };
 
@@ -123,15 +124,27 @@ function checkBlock(block, counts) {
   }
 }
 
-async function pageMedia(root, chapter, page, preparingAudio) {
+async function pageMedia(root, chapter, page, preparingAudio, checkedIllustrations) {
   const prefix = chapter.id + '-' + page.id;
+  const illustrationPrefix = '../illustrations/' + chapter.id + '-';
   unique(page.illustrations, 'ilustração');
   for (const img of page.illustrations) {
-    const basename = prefix + (img.id === 'i001' ? '' : '-' + img.id);
-    const file = 'illustrations/' + basename + '.webp';
-    check(img.src === '../' + file, 'caminho da ilustração: esperado ../' + file);
+    check(img.src.startsWith(illustrationPrefix) &&
+      /^[a-z0-9]+(?:-[a-z0-9]+)*\.webp$/.test(img.src.slice(illustrationPrefix.length)),
+    'caminho da ilustração inválido: ' + img.src);
     check(!img.afterBlockId || page.blocks.some(b => b.id === img.afterBlockId), 'bloco da ilustração inexistente');
-    const info = await checkedFile(root, path.join(root, file));
+    if (checkedIllustrations.has(img.src)) continue;
+    const file = img.src.slice(3);
+    const imageFile = path.join(root, file);
+    const info = await checkedFile(root, imageFile);
+    try {
+      const image = sharp(await readFile(imageFile), { failOn: 'warning' });
+      check((await image.metadata()).format === 'webp', 'formato diferente de WebP');
+      await image.stats();
+    } catch (error) {
+      throw new Error('WebP inválido: ' + file + ' (' + error.message + ')');
+    }
+    checkedIllustrations.add(img.src);
     if (info.size > 1024 * 1024) console.warn('Ilustração acima de 1 MiB: ' + file);
   }
   for (const [level, track] of Object.entries(page.audio)) {
@@ -152,13 +165,14 @@ function coverage() {
 export async function checkChapter(bookDir, chapter, file, { counts = coverage(), preparingAudio = false } = {}) {
   unique(chapter.pages, 'página em ' + file);
   unique(chapter.pages.flatMap(p => p.blocks), 'bloco em ' + file);
+  const checkedIllustrations = new Set();
   for (const page of chapter.pages) {
     try {
       for (const block of page.blocks) {
         try { checkBlock(block, counts); } catch (error) { throw new Error(block.id + ': ' + error.message); }
       }
       if (narration(page, 'simple').split(/\s+/u).length > 160) console.warn('Página simples longa: ' + file + '/' + page.id);
-      await pageMedia(bookDir, chapter, page, preparingAudio);
+      await pageMedia(bookDir, chapter, page, preparingAudio, checkedIllustrations);
     } catch (error) {
       throw new Error(file + '/' + page.id + ': ' + error.message);
     }
