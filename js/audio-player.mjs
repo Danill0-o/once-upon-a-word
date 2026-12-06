@@ -25,8 +25,10 @@ export function formatVoiceLabel(voice) {
  * Coordinate MP3 page narration and Web Speech fallback/snippet playback,
  * ensuring the two engines never play simultaneously.
  */
-export function createAudioPlayer({ audioEl, speech, elements, onCueChange }) {
+export function createAudioPlayer({ audioEl, speech, elements, onCueChange, onPageEnd, positionStore }) {
   let renderId = 0;
+  let playIntent = 0;
+  let completionArmed = false;
   let currentPage = null;
   let currentLevel = 'simple';
   let currentRate = 1;
@@ -34,6 +36,30 @@ export function createAudioPlayer({ audioEl, speech, elements, onCueChange }) {
   let currentFollowCues = false;
   let currentCues = [];
   let mode = 'speech';
+  let position = null;
+
+  function savePosition({ periodic = false, reset = false } = {}) {
+    if (!position || (!reset && (audioEl.readyState < 1 || position.resumeAt !== null))) return;
+    const now = Date.now();
+    if (periodic && (audioEl.paused || now - position.savedAt < 1000)) return;
+    const seconds = reset || audioEl.ended || audioEl.currentTime >= audioEl.duration ? 0 : audioEl.currentTime;
+    if (!Number.isFinite(seconds) || seconds < 0 || seconds === position.saved) return;
+    positionStore.saveAudioPosition(position.id, seconds);
+    position.saved = seconds;
+    position.savedAt = now;
+  }
+
+  function restorePosition() {
+    if (!position || position.resumeAt === null || audioEl.readyState < 1 || !Number.isFinite(audioEl.duration)) return;
+    const seconds = position.resumeAt;
+    position.resumeAt = null;
+    if (seconds >= audioEl.duration) {
+      audioEl.currentTime = 0;
+      savePosition({ reset: true });
+    } else if (audioEl.currentTime !== seconds) {
+      audioEl.currentTime = seconds;
+    }
+  }
 
   function updateTimeDisplay() {
     const duration = Number.isFinite(audioEl.duration) ? audioEl.duration : 0;
@@ -66,6 +92,8 @@ export function createAudioPlayer({ audioEl, speech, elements, onCueChange }) {
   }
 
   function resetAudioEl() {
+    completionArmed = false;
+    position = null;
     audioEl.onerror = null;
     audioEl.pause();
     audioEl.removeAttribute('src');
@@ -88,13 +116,20 @@ export function createAudioPlayer({ audioEl, speech, elements, onCueChange }) {
   }
 
   function stopAll() {
+    savePosition();
+    renderId++;
+    playIntent++;
+    completionArmed = false;
     speech.stop();
     if (!audioEl.paused) audioEl.pause();
     updatePlayButton();
   }
 
-  async function loadPage({ chapter, chapterUrl, page, level, rate, voiceURI, followCues }) {
+  async function loadPage({ chapter, chapterUrl, page, level, rate, voiceURI, followCues, autoPlay }) {
+    savePosition();
     const request = ++renderId;
+    const intent = ++playIntent;
+    const shouldPlay = () => intent === playIntent && autoPlay?.();
     currentPage = page;
     currentLevel = level;
     currentRate = rate ?? currentRate;
@@ -102,11 +137,13 @@ export function createAudioPlayer({ audioEl, speech, elements, onCueChange }) {
     currentFollowCues = Boolean(followCues);
 
     speech.stop();
+    mode = 'loading';
     resetAudioEl();
 
     const item = page?.audio?.[level];
     if (!item || !globalThis.crypto?.subtle) {
       enterSpeechMode();
+      if (shouldPlay()) speakPage();
       return;
     }
 
@@ -118,12 +155,19 @@ export function createAudioPlayer({ audioEl, speech, elements, onCueChange }) {
       const expected = '../audio/' + chapter.id + '-' + page.id + '-' + level + '.mp3';
       if (item.textHash !== 'sha256:' + hex || item.src !== expected) {
         enterSpeechMode();
+        if (shouldPlay()) speakPage();
         return;
       }
 
       mode = 'mp3';
       const url = new URL(item.src, chapterUrl);
       url.searchParams.set('rev', chapter.contentRevision);
+      if (positionStore) {
+        const id = JSON.stringify([chapter.bookId, chapter.id, page.id, level, url.pathname,
+          chapter.contentRevision, item.provider, item.voice, item.textHash]);
+        const seconds = positionStore.getAudioPosition(id);
+        position = { id, saved: seconds, resumeAt: seconds > 0 ? seconds : null, savedAt: 0 };
+      }
       currentCues = Array.isArray(item.cues) ? item.cues : [];
       elements.mp3Box.hidden = false;
       elements.speechBox.hidden = true;
@@ -138,20 +182,28 @@ export function createAudioPlayer({ audioEl, speech, elements, onCueChange }) {
         }
       };
       audioEl.src = url.href;
+      // Com metadados pendentes, currentTime define o ponto de início da faixa.
+      if (position?.resumeAt) audioEl.currentTime = position.resumeAt;
       audioEl.playbackRate = currentRate;
       updateTimeDisplay();
       updatePlayButton();
+      if (shouldPlay()) startMp3();
     } catch {
-      if (request === renderId) enterSpeechMode();
+      if (request === renderId) {
+        enterSpeechMode();
+        if (shouldPlay()) speakPage();
+      }
     }
   }
 
-  function speakSentences(parts) {
+  function speakSentences(parts, onComplete) {
     const cleanParts = Array.isArray(parts) ? parts.map(p => String(p ?? '').trim()).filter(Boolean) : [];
     if (!cleanParts.length) return false;
+    playIntent++;
+    completionArmed = false;
     if (!audioEl.paused) audioEl.pause();
     updatePlayButton();
-    return speech.speak(cleanParts, { voiceURI: currentVoiceURI, rate: currentRate });
+    return speech.speak(cleanParts, { voiceURI: currentVoiceURI, rate: currentRate, onComplete });
   }
 
   function speakSnippet(text) {
@@ -160,8 +212,12 @@ export function createAudioPlayer({ audioEl, speech, elements, onCueChange }) {
 
   function speakPage() {
     if (!currentPage) return false;
+    const page = currentPage;
+    const request = renderId;
     const parts = currentPage.blocks.flatMap(b => b.versions[currentLevel].sentences.map(s => s.text));
-    return speakSentences(parts);
+    return speakSentences(parts, () => {
+      if (request === renderId) onPageEnd?.(page);
+    });
   }
 
   function setRate(rate) {
@@ -188,13 +244,32 @@ export function createAudioPlayer({ audioEl, speech, elements, onCueChange }) {
     onCueChange?.(active?.blockId ?? '');
   }
 
+  function startMp3() {
+    const request = renderId;
+    const intent = ++playIntent;
+    speech.stop();
+    completionArmed = true;
+    audioEl.playbackRate = currentRate;
+    restorePosition();
+    audioEl.play().catch(error => {
+      if (request !== renderId || intent !== playIntent || mode !== 'mp3') return;
+      completionArmed = false;
+      if (error.name === 'NotAllowedError') {
+        elements.statusEl.textContent = 'Toque em Ouvir narração para continuar.';
+        updatePlayButton();
+      } else {
+        enterSpeechMode('Voz do dispositivo');
+      }
+    });
+  }
+
   elements.playPauseBtn.onclick = () => {
     if (mode !== 'mp3') return;
-    speech.stop();
     if (audioEl.paused) {
-      audioEl.playbackRate = currentRate;
-      audioEl.play().catch(() => enterSpeechMode('Voz do dispositivo'));
+      startMp3();
     } else {
+      playIntent++;
+      completionArmed = false;
       audioEl.pause();
     }
   };
@@ -214,10 +289,10 @@ export function createAudioPlayer({ audioEl, speech, elements, onCueChange }) {
 
   elements.replayBtn.onclick = () => {
     if (mode !== 'mp3') return;
-    speech.stop();
+    if (position) position.resumeAt = null;
     audioEl.currentTime = 0;
-    audioEl.playbackRate = currentRate;
-    audioEl.play().catch(() => enterSpeechMode('Voz do dispositivo'));
+    savePosition({ reset: true });
+    startMp3();
   };
 
   elements.seekInput.oninput = () => {
@@ -233,24 +308,36 @@ export function createAudioPlayer({ audioEl, speech, elements, onCueChange }) {
   };
   elements.stopBtn.onclick = () => speech.stop();
 
-  audioEl.addEventListener('loadedmetadata', updateTimeDisplay);
+  audioEl.addEventListener('loadedmetadata', () => {
+    restorePosition();
+    updateTimeDisplay();
+  });
   audioEl.addEventListener('durationchange', updateTimeDisplay);
   audioEl.addEventListener('timeupdate', () => {
+    savePosition({ periodic: true });
     updateTimeDisplay();
     syncActiveCue();
   });
   audioEl.addEventListener('play', () => {
     speech.stop();
+    if (mode === 'mp3') elements.statusEl.textContent = formatVoiceLabel(currentPage?.audio?.[currentLevel]?.voice);
     updatePlayButton();
   });
   audioEl.addEventListener('pause', () => {
+    savePosition();
     updatePlayButton();
     if (!currentFollowCues) onCueChange?.('');
   });
   audioEl.addEventListener('ended', () => {
+    savePosition({ reset: true });
     updatePlayButton();
     onCueChange?.('');
+    if (completionArmed && mode === 'mp3' && audioEl.ended) {
+      completionArmed = false;
+      onPageEnd?.(currentPage);
+    }
   });
+  audioEl.addEventListener('seeked', () => savePosition());
 
   return {
     loadPage,
@@ -261,6 +348,7 @@ export function createAudioPlayer({ audioEl, speech, elements, onCueChange }) {
     setVoice,
     setFollowCues,
     stopAll,
+    savePosition,
     updateSpeechControls,
     setStatusMessage: message => { elements.statusEl.textContent = message; }
   };

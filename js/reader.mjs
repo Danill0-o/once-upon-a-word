@@ -1,4 +1,8 @@
 import { createAudioPlayer } from './audio-player.mjs';
+import { createImmersiveMode } from './immersive.mjs';
+import { chapterDownloadUrl, createDownloads, offlineLevels } from './offline.mjs';
+import { bindPageSwipe } from './page-swipe.mjs';
+import { observeReaderLayout } from './reader-layout.mjs';
 import {
   lookupSelection,
   pageGlossaryTerms,
@@ -30,6 +34,20 @@ let scrollTimer = null;
 let openPtBlocks = new Set();
 let openOriginalBlocks = new Set();
 
+const immersive = createImmersiveMode({
+  root: document.body,
+  enterButton: el('enter-immersive'),
+  exitButton: el('exit-immersive'),
+  getAnchor: getTopVisibleBlock
+});
+
+const layout = observeReaderLayout({
+  root: document.documentElement,
+  header: document.querySelector('.app-bar'),
+  toolbar: document.querySelector('.immersive-toolbar'),
+  dock: el('audio-bar')
+});
+
 const speech = createSpeechController({
   onStateChange: state => player?.updateSpeechControls(state),
   onVoicesChange: () => populateVoiceSelect(),
@@ -39,6 +57,7 @@ const speech = createSpeechController({
 const player = createAudioPlayer({
   audioEl: el('track'),
   speech,
+  positionStore: store,
   elements: {
     mp3Box: el('mp3-controls'),
     playPauseBtn: el('mp3-play'),
@@ -55,6 +74,11 @@ const player = createAudioPlayer({
     stopBtn: el('stop'),
     pronounceBtn: el('pronounce'),
     statusEl: el('audio-status')
+  },
+  onPageEnd: page => {
+    if (!prefs.autoAdvance || el('view-reader').hidden || currentChapter?.pages[pageIndex] !== page) return;
+    const route = `#/read/${currentBook.data.id}/${currentChapter.id}/${page.id}`;
+    if (location.hash === route) movePage(1, { autoPlay: () => prefs.autoAdvance });
   },
   onCueChange: blockId => {
     for (const section of el('passage').querySelectorAll('.reading-block')) {
@@ -99,6 +123,7 @@ function applyPreferences() {
   el('audio-rate-btn').textContent = rateText;
   el('audio-rate-speech-btn').textContent = rateText;
   el('follow-cues').checked = prefs.followCues;
+  el('auto-advance').checked = prefs.autoAdvance;
   el('storage-notice').hidden = store.available;
 }
 
@@ -161,12 +186,14 @@ function showView(viewId) {
   el('audio-bar').hidden = viewId !== 'view-reader';
   updateTopBar(viewId);
   if (viewId !== 'view-reader') {
+    immersive.setActive(false, { preservePosition: false, focus: false });
     el('settings-panel').hidden = true;
     el('toggle-settings').setAttribute('aria-expanded', 'false');
     player.stopAll();
     closeHelp();
     clearSelectionState();
   }
+  layout.update();
 }
 
 function setStatus(message = '') {
@@ -564,18 +591,17 @@ function openBlockSentenceHelp(block) {
   el('help-close').focus();
 }
 
-function getTopVisibleBlockId() {
+function getTopVisibleBlock() {
   const blocks = [...el('passage').querySelectorAll('.reading-block')];
-  if (!blocks.length) return '';
-  const visible = blocks.find(b => b.getBoundingClientRect().bottom > 72);
-  return (visible || blocks[0]).dataset.blockId || '';
+  const { top } = layout.measure();
+  return blocks.find(b => b.getBoundingClientRect().bottom > top) || blocks[0];
 }
 
 function saveCurrentProgress(blockIdOverride) {
   if (!currentBook || !currentChapter) return;
   const page = currentChapter.pages[pageIndex];
   if (!page) return;
-  const blockId = blockIdOverride || getTopVisibleBlockId() || page.blocks[0]?.id || '';
+  const blockId = blockIdOverride || getTopVisibleBlock()?.dataset.blockId || page.blocks[0]?.id || '';
   store.saveProgress({
     bookId: currentBook.data.id,
     chapterId: currentChapter.id,
@@ -611,7 +637,14 @@ function updateChapterEnd() {
   }
 }
 
-async function showPage({ preserveBlockId = '', scrollToBlockId = '', syncHash = true } = {}) {
+function movePage(step, options) {
+  const target = pageIndex + step;
+  if (!currentChapter || target < 0 || target >= currentChapter.pages.length) return;
+  pageIndex = target;
+  return showPage(options);
+}
+
+async function showPage({ preserveBlockId = '', scrollToBlockId = '', syncHash = true, autoPlay } = {}) {
   closeHelp();
   clearSelectionState();
   const page = currentChapter.pages[pageIndex];
@@ -633,6 +666,7 @@ async function showPage({ preserveBlockId = '', scrollToBlockId = '', syncHash =
 
   drawPassage();
   updateChapterEnd();
+  layout.update();
 
   const focusBlockId = preserveBlockId || scrollToBlockId;
   if (focusBlockId) {
@@ -653,7 +687,8 @@ async function showPage({ preserveBlockId = '', scrollToBlockId = '', syncHash =
     level: prefs.level,
     rate: prefs.rate,
     voiceURI: prefs.voiceURI,
-    followCues: prefs.followCues
+    followCues: prefs.followCues,
+    autoPlay
   });
 }
 
@@ -679,8 +714,7 @@ async function ensureTerminology(book) {
 async function loadChapterData(book, chapterEntry) {
   const key = `${book.data.id}/${chapterEntry.id}@${book.data.contentRevision}`;
   if (chapterCache.has(key)) return chapterCache.get(key);
-  const url = new URL(chapterEntry.path, book.url);
-  url.searchParams.set('rev', book.data.contentRevision);
+  const url = chapterDownloadUrl(book, chapterEntry);
   const data = await fetchJson(url);
   const record = { data, url };
   chapterCache.set(key, record);
@@ -779,6 +813,109 @@ function renderLibraryView() {
   }
 }
 
+function createDownloadControls(book, entry) {
+  let storage;
+  try { storage = window.caches; } catch { return null; }
+  if (!window.isSecureContext || !storage || !navigator.serviceWorker) return null;
+  const downloads = createDownloads(new URL('./', location.href).href, { storage });
+  const controls = document.createElement('div');
+  controls.className = 'chapter-download';
+  const options = document.createElement('button');
+  options.type = 'button';
+  options.textContent = 'Baixar capítulo';
+  options.setAttribute('aria-expanded', 'false');
+  const form = document.createElement('form');
+  form.className = 'download-options';
+  form.hidden = true;
+  const fieldset = document.createElement('fieldset');
+  const legend = document.createElement('legend');
+  legend.textContent = 'Incluir narração';
+  fieldset.append(legend);
+  for (const [level, label] of Object.entries(offlineLevels)) {
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.name = 'level';
+    input.value = level;
+    const choice = document.createElement('label');
+    choice.append(input, ' ' + label);
+    fieldset.append(choice);
+  }
+  const hint = document.createElement('p');
+  hint.textContent = 'Texto e ilustrações sempre incluídos. A narração inclui as faixas disponíveis nos níveis marcados.';
+  const save = document.createElement('button');
+  save.type = 'submit';
+  save.textContent = 'Salvar para uso offline';
+  const remove = document.createElement('button');
+  remove.type = 'button';
+  remove.textContent = 'Remover download';
+  remove.hidden = true;
+  const status = document.createElement('p');
+  status.setAttribute('role', 'status');
+  const readingSize = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
+  const formatSize = bytes => bytes < 1048576 ? readingSize.format(bytes / 1024) + ' KiB'
+    : readingSize.format(bytes / 1048576) + ' MiB';
+  let record;
+  const update = saved => {
+    record = saved;
+    options.textContent = saved ? 'Opções do download' : 'Baixar capítulo';
+    remove.hidden = !saved;
+    for (const input of fieldset.querySelectorAll('input')) input.checked = saved?.levels.includes(input.value) ?? false;
+    if (!saved) { status.textContent = ''; return; }
+    const audio = saved.levels.map(level => offlineLevels[level]).join(', ');
+    const version = saved.bookRevision === book.data.contentRevision ? 'Disponível offline' : 'Revisão anterior disponível offline';
+    status.textContent = version + ' · ' + formatSize(saved.bytes) + (audio ? ' · Narração: ' + audio : '');
+  };
+  options.onclick = () => {
+    form.hidden = !form.hidden;
+    options.setAttribute('aria-expanded', String(!form.hidden));
+  };
+  const busy = value => {
+    fieldset.disabled = value;
+    save.disabled = value;
+    remove.disabled = value;
+  };
+  form.onsubmit = async event => {
+    event.preventDefault();
+    if (!navigator.serviceWorker.controller) {
+      status.textContent = 'Recarregue a página com conexão para ativar os downloads.';
+      return;
+    }
+    const levels = new FormData(form).getAll('level');
+    busy(true);
+    status.textContent = 'Preparando o download…';
+    try {
+      update(await downloads.download({ book, entry, levels, onProgress: ({ done, total, bytes }) => {
+        status.textContent = `Baixando ${done} de ${total} arquivos · ${formatSize(bytes)}`;
+      } }));
+    } catch (error) {
+      status.textContent = (error.name === 'QuotaExceededError' ? 'Espaço insuficiente no navegador.' :
+        'Falha no download. ' + (navigator.onLine ? error.message : 'Verifique a conexão.')) +
+        (record ? ' A cópia anterior foi preservada.' : '');
+    } finally {
+      busy(false);
+    }
+  };
+  remove.onclick = async () => {
+    busy(true);
+    try {
+      await downloads.remove(book.data.id, entry.id);
+      update(null);
+      status.textContent = 'Download removido.';
+    } catch {
+      status.textContent = 'Não foi possível remover o download.';
+    } finally {
+      busy(false);
+    }
+  };
+  form.append(fieldset, hint, save, remove);
+  controls.append(options, form, status);
+  downloads.info(book.data.id, entry.id).then(update).catch(() => {
+    status.textContent = 'Armazenamento offline indisponível.';
+    options.disabled = true;
+  });
+  return controls;
+}
+
 function renderBookView(bookId) {
   const book = bookMap.get(bookId) || books[0];
   if (!book) {
@@ -865,12 +1002,15 @@ function renderBookView(bookId) {
       location.hash = `#/read/${book.data.id}/${chapterEntry.id}${pagePart}`;
     };
     li.append(btn);
+    const offline = createDownloadControls(book, chapterEntry);
+    if (offline) li.append(offline);
     list.append(li);
   });
 }
 
 async function renderReadView(bookId, chapterId, pageId) {
   const request = ++routeLoadId;
+  player.stopAll();
   const book = bookMap.get(bookId) || books[0];
   if (!book) {
     setStatus('Obra não encontrada.');
@@ -929,6 +1069,7 @@ async function syncRoute() {
     await renderReadView(parts[1], parts[2], parts[3]);
     return;
   }
+  routeLoadId++;
   if (parts[0] === 'book' && parts[1]) {
     renderBookView(parts[1]);
     return;
@@ -1067,7 +1208,7 @@ function handlePassageClick(event) {
 
 async function switchLevel(nextLevel) {
   if (nextLevel === prefs.level || !currentChapter) return;
-  const preserveBlockId = getTopVisibleBlockId();
+  const preserveBlockId = getTopVisibleBlock()?.dataset.blockId;
   prefs = store.savePreferences({ level: nextLevel });
   applyPreferences();
   await showPage({ preserveBlockId, syncHash: false });
@@ -1082,6 +1223,11 @@ function cycleRate() {
 }
 
 function bindEvents() {
+  bindPageSwipe(el('view-reader'), {
+    getPage: () => el('view-reader').hidden || !el('help-panel').hidden || el('lightbox').open
+      ? null : currentChapter?.pages[pageIndex],
+    onNavigate: movePage
+  });
   el('toggle-settings').onclick = () => {
     const panel = el('settings-panel');
     const next = panel.hidden;
@@ -1134,24 +1280,16 @@ function bindEvents() {
     prefs = store.savePreferences({ followCues: el('follow-cues').checked });
     player.setFollowCues(prefs.followCues);
   };
+  el('auto-advance').onchange = () => {
+    prefs = store.savePreferences({ autoAdvance: el('auto-advance').checked });
+  };
 
   for (const btn of document.querySelectorAll('[data-level]')) {
     btn.onclick = () => switchLevel(btn.dataset.level);
   }
 
-  el('prev').onclick = () => {
-    if (pageIndex > 0) {
-      pageIndex--;
-      showPage();
-    }
-  };
-
-  el('next').onclick = () => {
-    if (currentChapter && pageIndex < currentChapter.pages.length - 1) {
-      pageIndex++;
-      showPage();
-    }
-  };
+  el('prev').onclick = () => movePage(-1);
+  el('next').onclick = () => movePage(1);
 
   el('end-to-book').onclick = () => {
     if (currentBook) location.hash = `#/book/${currentBook.data.id}`;
@@ -1189,8 +1327,9 @@ function bindEvents() {
 
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape') {
-      if (!el('help-panel').hidden) closeHelp();
-      closeLightbox();
+      if (el('lightbox').open) closeLightbox();
+      else if (!el('help-panel').hidden) closeHelp();
+      else if (immersive.isActive()) immersive.setActive(false);
       return;
     }
     if (el('view-reader').hidden || !el('help-panel').hidden || el('lightbox').open) return;
@@ -1200,13 +1339,8 @@ function bindEvents() {
     const sel = window.getSelection();
     if (sel && !sel.isCollapsed) return;
 
-    if (event.key === 'ArrowLeft' && pageIndex > 0) {
-      pageIndex--;
-      showPage();
-    } else if (event.key === 'ArrowRight' && currentChapter && pageIndex < currentChapter.pages.length - 1) {
-      pageIndex++;
-      showPage();
-    }
+    if (event.key === 'ArrowLeft') movePage(-1);
+    else if (event.key === 'ArrowRight') movePage(1);
   });
 
   window.addEventListener('scroll', () => {
@@ -1216,6 +1350,9 @@ function bindEvents() {
   }, { passive: true });
 
   window.addEventListener('hashchange', () => { syncRoute(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') player.savePosition();
+  });
   window.addEventListener('pagehide', () => {
     saveCurrentProgress();
     player.stopAll();
@@ -1235,14 +1372,22 @@ async function start() {
   setStatus('Carregando biblioteca…');
   const catalogUrl = new URL('./content/library.json', location.href);
   const catalog = await fetchJson(catalogUrl);
+  const missing = [];
   for (const entry of catalog.books) {
     const bookUrl = new URL(entry.path, catalogUrl);
-    const data = await fetchJson(bookUrl);
+    let data;
+    try {
+      data = await fetchJson(bookUrl);
+    } catch (error) {
+      missing.push(error);
+      continue;
+    }
     const record = { data, url: bookUrl };
     books.push(record);
     bookMap.set(data.id, record);
   }
   if (!books.length) {
+    if (missing.length) throw missing[0];
     setStatus('A biblioteca ainda não tem obras.');
     return;
   }

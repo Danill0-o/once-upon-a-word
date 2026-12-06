@@ -81,7 +81,7 @@ export function createSpeechController({ onStateChange, onVoicesChange, onError 
     } catch {}
   }
 
-  function speak(parts, { voiceURI = '', rate = 1 } = {}) {
+  function speak(parts, { voiceURI = '', rate = 1, onComplete } = {}) {
     stop();
     if (!supported || !Array.isArray(parts) || !parts.length) return false;
     const cleanParts = parts.map(p => String(p ?? '').trim()).filter(Boolean);
@@ -98,7 +98,9 @@ export function createSpeechController({ onStateChange, onVoicesChange, onError 
     const say = index => {
       if (session !== sessionId) return;
       if (index >= cleanParts.length) {
+        sessionId++;
         emitState(false, false);
+        onComplete?.();
         return;
       }
       const utterance = new Utterance(cleanParts[index]);
@@ -108,6 +110,7 @@ export function createSpeechController({ onStateChange, onVoicesChange, onError 
       utterance.onend = () => say(index + 1);
       utterance.onerror = event => {
         if (session !== sessionId) return;
+        sessionId++;
         emitState(false, false);
         if (event?.error !== 'canceled' && event?.error !== 'interrupted') {
           onError?.('Não foi possível usar a voz do dispositivo.');
@@ -117,6 +120,7 @@ export function createSpeechController({ onStateChange, onVoicesChange, onError 
         speech.speak(utterance);
       } catch {
         if (session === sessionId) {
+          sessionId++;
           emitState(false, false);
           onError?.('Não foi possível usar a voz do dispositivo.');
         }

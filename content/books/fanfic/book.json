@@ -1,13 +1,15 @@
 {
   "schemaVersion": 1,
   "id": "fanfic",
-  "title": "Obra sem título (provisório)",
-  "contentRevision": 37,
+  "title": "Meu Felizes para Nunca",
+  "description": "Conto adaptado por MyStorm.",
+
+  "contentRevision": 38,
   "terminology": "terminology.json",
   "chapters": [
     {
       "id": "ch-001",
-      "title": "Capítulo 1",
+      "title": "Capítulo 1 - Epílogo",
       "path": "chapters/ch-001.json"
     }
   ]

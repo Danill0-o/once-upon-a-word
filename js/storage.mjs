@@ -1,6 +1,7 @@
 const PREFIX = 'ouaw:v1:';
 const PREFS_KEY = PREFIX + 'prefs';
 const PROGRESS_KEY = PREFIX + 'progress';
+const AUDIO_KEY = PREFIX + 'audio:';
 
 const VALID_THEMES = new Set(['light', 'sepia', 'dark']);
 const VALID_LEVELS = new Set(['simple', 'intermediate', 'literal']);
@@ -13,7 +14,8 @@ export const DEFAULT_PREFS = Object.freeze({
   showTranslation: false,
   voiceURI: '',
   rate: 1,
-  followCues: false
+  followCues: false,
+  autoAdvance: false
 });
 
 function clampFontSize(value) {
@@ -36,7 +38,8 @@ function sanitizePrefs(raw) {
     showTranslation: Boolean(src.showTranslation),
     voiceURI: typeof src.voiceURI === 'string' ? src.voiceURI : DEFAULT_PREFS.voiceURI,
     rate: normalizeRate(src.rate),
-    followCues: Boolean(src.followCues)
+    followCues: Boolean(src.followCues),
+    autoAdvance: src.autoAdvance === true
   };
 }
 
@@ -74,8 +77,12 @@ function probeStorage(storage) {
  * Create a resilient local storage adapter for preferences and reading progress.
  * Never throws when storage is unavailable, blocked, full, or corrupted.
  */
-export function createStore(storage = globalThis.localStorage) {
+export function createStore(storage) {
+  if (arguments.length === 0) {
+    try { storage = globalThis.localStorage; } catch { /* Usa apenas a sessão. */ }
+  }
   const available = probeStorage(storage);
+  const memoryAudio = new Map();
   let memoryPrefs = { ...DEFAULT_PREFS };
   let memoryProgress = { schemaVersion: 1, lastBookId: '', books: {} };
 
@@ -171,6 +178,28 @@ export function createStore(storage = globalThis.localStorage) {
     return next;
   }
 
+  function getAudioPosition(trackId) {
+    if (memoryAudio.has(trackId)) return memoryAudio.get(trackId);
+    const seconds = readJson(AUDIO_KEY + trackId);
+    return Number.isFinite(seconds) && seconds >= 0 ? seconds : 0;
+  }
+
+  function saveAudioPosition(trackId, seconds) {
+    if (!trackId || !Number.isFinite(seconds) || seconds < 0) return;
+    const key = AUDIO_KEY + trackId;
+    const saved = seconds === 0 && available
+      ? clearAudioPosition(key) : writeJson(key, seconds);
+    if (saved) memoryAudio.delete(trackId);
+    else memoryAudio.set(trackId, seconds);
+  }
+
+  function clearAudioPosition(key) {
+    try {
+      storage.removeItem(key);
+      return true;
+    } catch { return false; }
+  }
+
   return {
     available,
     getPreferences,
@@ -178,7 +207,9 @@ export function createStore(storage = globalThis.localStorage) {
     getProgress,
     getBookProgress,
     getLastProgress,
-    saveProgress
+    saveProgress,
+    getAudioPosition,
+    saveAudioPosition
   };
 }
 

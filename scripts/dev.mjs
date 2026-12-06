@@ -1,4 +1,5 @@
 import { readFile, realpath } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import { extname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -8,7 +9,17 @@ const routes = new Map([
   ['', ['index.html', 'text/html; charset=utf-8']],
   ['index.html', ['index.html', 'text/html; charset=utf-8']],
   ['reader.html', ['reader.html', 'text/html; charset=utf-8']],
+  ['manifest.webmanifest', ['manifest.webmanifest', 'application/manifest+json; charset=utf-8']],
+  ['assets/icons/app-192.png', ['assets/icons/app-192.png', 'image/png']],
+  ['assets/icons/app-512.png', ['assets/icons/app-512.png', 'image/png']],
+  ['assets/icons/app-maskable-512.png', ['assets/icons/app-maskable-512.png', 'image/png']],
+  ['assets/icons/apple-touch-180.png', ['assets/icons/apple-touch-180.png', 'image/png']],
   ['js/reader.mjs', ['js/reader.mjs', 'text/javascript; charset=utf-8']],
+  ['js/register-sw.mjs', ['js/register-sw.mjs', 'text/javascript; charset=utf-8']],
+  ['js/offline.mjs', ['js/offline.mjs', 'text/javascript; charset=utf-8']],
+  ['js/immersive.mjs', ['js/immersive.mjs', 'text/javascript; charset=utf-8']],
+  ['js/page-swipe.mjs', ['js/page-swipe.mjs', 'text/javascript; charset=utf-8']],
+  ['js/reader-layout.mjs', ['js/reader-layout.mjs', 'text/javascript; charset=utf-8']],
   ['js/narration.mjs', ['js/narration.mjs', 'text/javascript; charset=utf-8']],
   ['js/glossary.mjs', ['js/glossary.mjs', 'text/javascript; charset=utf-8']],
   ['js/storage.mjs', ['js/storage.mjs', 'text/javascript; charset=utf-8']],
@@ -22,6 +33,16 @@ const contentDir = fileURLToPath(new URL('../content/', import.meta.url));
 const contentTypes = { '.json': 'application/json; charset=utf-8', '.webp': 'image/webp', '.mp3': 'audio/mpeg' };
 const contentPath = /^content\/(?:library\.json|books\/[a-z0-9-]+\/(?:(?:book|terminology)\.json|cover\.webp|chapters\/ch-\d+\.json|illustrations\/[a-z0-9-]+\.webp|audio\/[a-z0-9-]+\.mp3))$/;
 
+async function localWorker() {
+  const files = new Set([...routes.values()].map(([file]) => file));
+  files.add('sw.js');
+  const bytes = await Promise.all([...files].map(file => readFile(new URL('../' + file, import.meta.url))));
+  const hash = createHash('sha256');
+  for (const buffer of bytes) hash.update(createHash('sha256').update(buffer).digest());
+  const build = hash.digest('hex');
+  return bytes.at(-1).toString('utf8').replace('__APP_BUILD__', build);
+}
+
 const server = createServer(async (request, response) => {
   const path = request.url.split('?')[0];
   if (path === '/' || path === base.slice(0, -1)) {
@@ -30,11 +51,16 @@ const server = createServer(async (request, response) => {
   }
   const name = path.startsWith(base) ? path.slice(base.length) : null;
   const route = routes.get(name);
-  if (!route && !contentPath.test(name ?? '')) {
+  if (!route && name !== 'sw.js' && !contentPath.test(name ?? '')) {
     response.writeHead(404).end();
     return;
   }
   try {
+    if (name === 'sw.js') {
+      const worker = await localWorker();
+      response.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache' }).end(worker);
+      return;
+    }
     if (route) {
       const body = await readFile(new URL('../' + route[0], import.meta.url));
       response.writeHead(200, { 'Content-Type': route[1] }).end(body);
