@@ -52,7 +52,9 @@ As oito etapas mobile estão implementadas. No Chrome, foram verificadas sete di
 
 Deslize para a direita na página para avançar e para a esquerda para voltar. Comece longe das bordas e dos controles. O gesto funciona também no modo imersivo e para nos limites do capítulo. Seleção de texto, toque prolongado, rolagem vertical e zoom têm prioridade. Em Android e iPhone reais, falta conferir os gestos do sistema nas bordas, a seleção com alças e o zoom por pinça.
 
-O Capítulo 2, **O novo Prólogo**, entra no catálogo na revisão 82, com 26 páginas, 116 blocos, 78 MP3 e 8 ilustrações em WebP. A capa abre a primeira página e reaparece no desfecho. As ilustrações compartilhadas são baixadas uma vez por capítulo. O validador conferiu as referências e os hashes, e os 66 testes automatizados passaram.
+O Capítulo 2, **O novo Prólogo**, está na revisão 83, com 26 páginas, 116 blocos, 78 MP3 e 8 ilustrações em WebP. Cada página tem uma ilustração. A imagem do quarto abre a primeira página, a do relógio aparece antes do texto da segunda, e a imagem do jornal acompanha o desfecho. As ilustrações compartilhadas são baixadas uma vez por capítulo. O validador confere referências e hashes das faixas.
+
+Quando uma nova versão estiver pronta, toque em **Atualizar app** no perfil ou no leitor. Se estiver com uma versão antiga, feche todas as abas do app e a janela instalada antes de reabrir com conexão. Os downloads e as preferências ficam no dispositivo. [Guia da PWA](docs/PWA.md)
 
 Para ouvir páginas em sequência, abra **Aa → Continuar narração na próxima página** e inicie a narração. A opção vem desligada. Quando ativada, o fim da narração de uma página inicia a seguinte no mesmo capítulo. A leitura de uma palavra, seleção ou trecho avulso fica na página atual. Se o navegador bloquear a reprodução do próximo MP3, o leitor mantém essa faixa pronta e pede um toque em **Ouvir narração**. Falta conferir o avanço com a voz do dispositivo e com MP3 em Android e iPhone reais, inclusive no app instalado.
 

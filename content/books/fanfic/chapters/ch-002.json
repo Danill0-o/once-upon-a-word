@@ -4,17 +4,11 @@
   "id": "ch-002",
   "number": 2,
   "title": "O novo Prólogo",
-  "contentRevision": 82,
+  "contentRevision": 83,
   "pages": [
     {
       "id": "p001",
       "illustrations": [
-        {
-          "id": "i001",
-          "src": "../illustrations/ch-002-cover.webp",
-          "alt": "Evangeline segura um jornal com o retrato de Jacks abaixo da manchete.",
-          "placement": "before"
-        },
         {
           "id": "i002",
           "src": "../illustrations/ch-002-art-01.webp",
@@ -987,8 +981,7 @@
           "id": "i001",
           "src": "../illustrations/ch-002-art-02.webp",
           "alt": "Um relógio antigo marca a passagem das horas enquanto Evangeline chora, encolhida sobre a cama.",
-          "placement": "afterBlock",
-          "afterBlockId": "b010"
+          "placement": "before"
         }
       ],
       "audio": {
@@ -5289,7 +5282,14 @@
     },
     {
       "id": "p006",
-      "illustrations": [],
+      "illustrations": [
+        {
+          "id": "i001",
+          "src": "../illustrations/ch-002-art-03.webp",
+          "alt": "Evangeline encontra Marisol vestida de preto, chorando enquanto segura uma xícara de chá na cozinha.",
+          "placement": "before"
+        }
+      ],
       "audio": {
         "simple": {
           "src": "../audio/ch-002-p006-simple.mp3",
@@ -7137,7 +7137,14 @@
     },
     {
       "id": "p008",
-      "illustrations": [],
+      "illustrations": [
+        {
+          "id": "i001",
+          "src": "../illustrations/ch-002-art-03.webp",
+          "alt": "Evangeline encontra Marisol vestida de preto, chorando enquanto segura uma xícara de chá na cozinha.",
+          "placement": "before"
+        }
+      ],
       "audio": {
         "simple": {
           "src": "../audio/ch-002-p008-simple.mp3",
@@ -9489,7 +9496,14 @@
     },
     {
       "id": "p011",
-      "illustrations": [],
+      "illustrations": [
+        {
+          "id": "i001",
+          "src": "../illustrations/ch-002-art-04.webp",
+          "alt": "Evangeline reflete sobre suas anotações atrás do balcão da antiga loja de curiosidades de seu pai.",
+          "placement": "before"
+        }
+      ],
       "audio": {
         "simple": {
           "src": "../audio/ch-002-p011-simple.mp3",
@@ -10385,7 +10399,14 @@
     },
     {
       "id": "p012",
-      "illustrations": [],
+      "illustrations": [
+        {
+          "id": "i001",
+          "src": "../illustrations/ch-002-art-04.webp",
+          "alt": "Evangeline reflete sobre suas anotações atrás do balcão da antiga loja de curiosidades de seu pai.",
+          "placement": "before"
+        }
+      ],
       "audio": {
         "simple": {
           "src": "../audio/ch-002-p012-simple.mp3",
@@ -12442,7 +12463,14 @@
     },
     {
       "id": "p026",
-      "illustrations": [],
+      "illustrations": [
+        {
+          "id": "i001",
+          "src": "../illustrations/ch-002-art-04.webp",
+          "alt": "Evangeline reflete sobre suas anotações atrás do balcão da antiga loja de curiosidades de seu pai.",
+          "placement": "before"
+        }
+      ],
       "audio": {
         "simple": {
           "src": "../audio/ch-002-p026-simple.mp3",
@@ -14840,7 +14868,14 @@
     },
     {
       "id": "p016",
-      "illustrations": [],
+      "illustrations": [
+        {
+          "id": "i001",
+          "src": "../illustrations/ch-002-art-04.webp",
+          "alt": "Evangeline reflete sobre suas anotações atrás do balcão da antiga loja de curiosidades de seu pai.",
+          "placement": "before"
+        }
+      ],
       "audio": {
         "simple": {
           "src": "../audio/ch-002-p016-simple.mp3",
@@ -18737,7 +18772,14 @@
     },
     {
       "id": "p020",
-      "illustrations": [],
+      "illustrations": [
+        {
+          "id": "i001",
+          "src": "../illustrations/ch-002-art-05.webp",
+          "alt": "Luc sorri junto à janela iluminada pelo sol, interrompendo os pensamentos de Evangeline.",
+          "placement": "before"
+        }
+      ],
       "audio": {
         "simple": {
           "src": "../audio/ch-002-p020-simple.mp3",
@@ -19358,7 +19400,14 @@
     },
     {
       "id": "p021",
-      "illustrations": [],
+      "illustrations": [
+        {
+          "id": "i001",
+          "src": "../illustrations/ch-002-art-05.webp",
+          "alt": "Luc sorri junto à janela iluminada pelo sol, interrompendo os pensamentos de Evangeline.",
+          "placement": "before"
+        }
+      ],
       "audio": {
         "simple": {
           "src": "../audio/ch-002-p021-simple.mp3",
@@ -20438,7 +20487,14 @@
     },
     {
       "id": "p022",
-      "illustrations": [],
+      "illustrations": [
+        {
+          "id": "i001",
+          "src": "../illustrations/ch-002-art-04.webp",
+          "alt": "Evangeline reflete sobre suas anotações atrás do balcão da antiga loja de curiosidades de seu pai.",
+          "placement": "before"
+        }
+      ],
       "audio": {
         "simple": {
           "src": "../audio/ch-002-p022-simple.mp3",
@@ -21240,7 +21296,14 @@
     },
     {
       "id": "p023",
-      "illustrations": [],
+      "illustrations": [
+        {
+          "id": "i001",
+          "src": "../illustrations/ch-002-art-04.webp",
+          "alt": "Evangeline reflete sobre suas anotações atrás do balcão da antiga loja de curiosidades de seu pai.",
+          "placement": "before"
+        }
+      ],
       "audio": {
         "simple": {
           "src": "../audio/ch-002-p023-simple.mp3",

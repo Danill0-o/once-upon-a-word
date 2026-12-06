@@ -9,6 +9,18 @@ import { anchor, narration, textHash, validateCatalog } from '../scripts/validat
 
 const demo = new URL('../content/', import.meta.url);
 const sample = 'books/demo/chapters/ch-001.json';
+
+test('o capítulo 2 preserva a ordem editorial e exibe uma ilustração por página', async () => {
+  const chapter = await load(new URL('books/fanfic/chapters/ch-002.json', demo));
+  assert.equal(chapter.pages.length, 26);
+  assert.deepEqual(chapter.pages.slice(12, 16).map(page => page.id), ['p013', 'p025', 'p026', 'p014']);
+  assert.ok(chapter.pages.every(page => page.illustrations.length === 1));
+  assert.equal(chapter.pages[0].illustrations[0].src, '../illustrations/ch-002-art-01.webp');
+  assert.equal(chapter.pages[1].illustrations[0].placement, 'before');
+  const newspaper = chapter.pages.at(-1).illustrations[0];
+  assert.equal(newspaper.src, '../illustrations/ch-002-cover.webp');
+  assert.equal(newspaper.afterBlockId, 'b104');
+});
 const load = async file => JSON.parse(await readFile(file, 'utf8'));
 
 test('valida as duas páginas demonstrativas e contabiliza os três níveis', async t => {

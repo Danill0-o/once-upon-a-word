@@ -14,6 +14,7 @@ function setup() {
   const storage = new Map();
   const url = key => typeof key === 'string' ? key : key.url ?? key.href;
   const requests = [];
+  let activationRequests = 0;
   let network = request => new Response('online: ' + request.url);
   const fetch = (request, options) => {
     requests.push({ request, options });
@@ -42,6 +43,7 @@ function setup() {
   };
   const self = {
     registration: { scope },
+    async skipWaiting() { activationRequests++; },
     addEventListener: (name, callback) => listeners.set(name, callback)
   };
   const executable = source.replace(/^import .+\r?\n/, '').replace('__APP_BUILD__', 'versao-atual');
@@ -49,14 +51,24 @@ function setup() {
     self, caches, URL, Request, Response, AbortSignal, fetch, audioRange, downloadHeader,
     createDownloads: scope => createDownloads(scope, { storage: caches, network: fetch })
   });
-  function fire(name, request) {
+  function fire(name, request, data) {
     let result;
     const handle = promise => { result = promise; };
-    listeners.get(name)({ request, waitUntil: handle, respondWith: handle });
+    listeners.get(name)({ request, data, waitUntil: handle, respondWith: handle });
     return result;
   }
-  return { requests, caches, fire, network: fetch, setNetwork: implementation => { network = implementation; } };
+  return { requests, caches, fire, network: fetch, get activationRequests() { return activationRequests; },
+    setNetwork: implementation => { network = implementation; } };
 }
+
+test('o worker aguarda até que a leitora peça a ativação da atualização', async () => {
+  const app = setup();
+  await app.fire('install');
+  await app.fire('message', null, 'outra mensagem');
+  assert.equal(app.activationRequests, 0);
+  await app.fire('message', null, 'ACTIVATE_UPDATE');
+  assert.equal(app.activationRequests, 1);
+});
 
 test('o worker prepara apenas a interface e mantém o escopo no subcaminho', async () => {
   const app = setup();
