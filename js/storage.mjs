@@ -2,7 +2,8 @@ const PREFIX = 'ouaw:v1:';
 const PREFS_KEY = PREFIX + 'prefs';
 const PROGRESS_KEY = PREFIX + 'progress';
 const AUDIO_KEY = PREFIX + 'audio:';
-const FAVORITES_KEY = PREFIX + 'page-favorites';
+const PAGE_FAVORITES_KEY = PREFIX + 'page-favorites';
+const BLOCK_FAVORITES_KEY = PREFIX + 'block-favorites';
 
 const VALID_THEMES = new Set(['light', 'sepia', 'dark']);
 const VALID_LEVELS = new Set(['simple', 'intermediate', 'literal']);
@@ -68,8 +69,15 @@ function sanitizeFavorite(raw) {
   return { bookId, chapterId, pageId };
 }
 
-function favoriteKey({ bookId, chapterId, pageId }) {
-  return [bookId, chapterId, pageId].join('/');
+function sanitizeBlockFavorite(raw) {
+  const page = sanitizeFavorite(raw);
+  const blockId = raw?.blockId;
+  if (!page || typeof blockId !== 'string' || !/^b[0-9]{3,}$/.test(blockId)) return null;
+  return { ...page, blockId };
+}
+
+function favoriteKey({ bookId, chapterId, pageId, blockId }) {
+  return [bookId, chapterId, blockId || pageId].join('/');
 }
 
 function probeStorage(storage) {
@@ -97,8 +105,6 @@ export function createStore(storage) {
   const memoryAudio = new Map();
   let memoryPrefs = { ...DEFAULT_PREFS };
   let memoryProgress = { schemaVersion: 1, lastBookId: '', books: {} };
-  let memoryFavorites = [];
-  let sessionFavorites = !available;
 
   function readJson(key) {
     if (!available) return null;
@@ -214,36 +220,45 @@ export function createStore(storage) {
     } catch { return false; }
   }
 
-  function getPageFavorites() {
-    if (!sessionFavorites) {
-      const stored = readJson(FAVORITES_KEY);
-      const entries = new Map();
-      for (const raw of Array.isArray(stored) ? stored : []) {
-        const entry = sanitizeFavorite(raw);
-        if (entry) entries.set(favoriteKey(entry), entry);
+  function favoriteCollection(key, sanitize) {
+    let memory = [];
+    let sessionOnly = !available;
+
+    function list() {
+      if (!sessionOnly) {
+        const stored = readJson(key);
+        const entries = new Map();
+        for (const raw of Array.isArray(stored) ? stored : []) {
+          const entry = sanitize(raw);
+          if (entry) entries.set(favoriteKey(entry), entry);
+        }
+        memory = [...entries.values()];
       }
-      memoryFavorites = [...entries.values()];
+      return memory.map(entry => ({ ...entry }));
     }
-    return memoryFavorites.map(entry => ({ ...entry }));
+
+    function has(ref) {
+      const entry = sanitize(ref);
+      return Boolean(entry && list().some(item => favoriteKey(item) === favoriteKey(entry)));
+    }
+
+    function set(ref, favorite) {
+      const entry = sanitize(ref);
+      if (!entry) return false;
+      const entryKey = favoriteKey(entry);
+      const existing = list();
+      const withoutEntry = existing.filter(item => favoriteKey(item) !== entryKey);
+      if (Boolean(favorite) === (existing.length !== withoutEntry.length)) return !sessionOnly;
+      memory = favorite ? [entry, ...withoutEntry] : withoutEntry;
+      sessionOnly = !writeJson(key, memory);
+      return !sessionOnly;
+    }
+
+    return { list, has, set };
   }
 
-  function isPageFavorite(ref) {
-    const entry = sanitizeFavorite(ref);
-    return Boolean(entry && getPageFavorites().some(item => favoriteKey(item) === favoriteKey(entry)));
-  }
-
-  function setPageFavorite(ref, favorite) {
-    const entry = sanitizeFavorite(ref);
-    if (!entry) return false;
-    const key = favoriteKey(entry);
-    const existing = getPageFavorites();
-    const withoutEntry = existing.filter(item => favoriteKey(item) !== key);
-    if (Boolean(favorite) === (existing.length !== withoutEntry.length)) return !sessionFavorites;
-    memoryFavorites = favorite ? [entry, ...withoutEntry] : withoutEntry;
-    sessionFavorites = !writeJson(FAVORITES_KEY, memoryFavorites);
-    return !sessionFavorites;
-  }
-
+  const pages = favoriteCollection(PAGE_FAVORITES_KEY, sanitizeFavorite);
+  const blocks = favoriteCollection(BLOCK_FAVORITES_KEY, sanitizeBlockFavorite);
   return {
     available,
     getPreferences,
@@ -252,12 +267,25 @@ export function createStore(storage) {
     getBookProgress,
     getLastProgress,
     saveProgress,
-    getPageFavorites,
-    isPageFavorite,
-    setPageFavorite,
+    getPageFavorites: pages.list,
+    isPageFavorite: pages.has,
+    setPageFavorite: pages.set,
+    getBlockFavorites: blocks.list,
+    isBlockFavorite: blocks.has,
+    setBlockFavorite: blocks.set,
     getAudioPosition,
     saveAudioPosition
   };
+}
+
+export function resolveFavoriteTarget({ pageId, blockId }, chapter) {
+  if (blockId) {
+    for (const [pageIndex, page] of chapter.pages.entries()) {
+      const blockIndex = page.blocks.findIndex(block => block.id === blockId);
+      if (blockIndex >= 0) return { pageIndex, blockIndex };
+    }
+  }
+  return { pageIndex: chapter.pages.findIndex(page => page.id === pageId), blockIndex: -1 };
 }
 
 /**

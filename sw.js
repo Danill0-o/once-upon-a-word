@@ -12,7 +12,7 @@ const shell = new Set([
   'index.html', 'reader.html', 'manifest.webmanifest', 'css/base.css',
   'js/register-sw.mjs', 'js/reader.mjs', 'js/storage.mjs', 'js/glossary.mjs',
   'js/speech.mjs', 'js/audio-player.mjs', 'js/narration.mjs', 'js/offline.mjs', 'js/immersive.mjs',
-  'js/sleep-timer.mjs',
+  'js/sleep-timer.mjs', 'js/media-session.mjs',
   'js/page-swipe.mjs', 'js/reader-layout.mjs',
   'assets/icons/app-192.png', 'assets/icons/app-512.png',
   'assets/icons/app-maskable-512.png', 'assets/icons/apple-touch-180.png'

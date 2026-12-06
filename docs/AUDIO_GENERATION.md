@@ -50,6 +50,43 @@ npm run audio:generate -- content/books/fanfic/chapters/ch-001.json
 
 Use o último comando somente para texto autorizado para envio ao Google. Os filtros podem ser combinados. O comando compara roteiro, provedor, voz, formato e integridade do MP3. O idioma está vinculado ao nome da voz. Alterações somente no português preservam a faixa. Use `--force` para regravar uma seleção. Antes de enviar, confira o plano e confirme. Páginas acima de 5.000 bytes UTF-8 são identificadas por página e nível. Revise a divisão editorial e repita. [Limites da API](https://docs.cloud.google.com/text-to-speech/quotas)
 
+## Alinhar os blocos ao MP3 final
+
+O padrão de entrega é um MP3 por página e nível, com uma marca `cues` para cada bloco. A síntese grava a faixa e seu `textHash`. A medição das marcas acontece depois, sobre o MP3 que será distribuído.
+
+### Preparação local
+
+Para medir pela primeira vez, instale o motor e baixe o modelo na pasta privada. A simulação e a aplicação de um relatório já medido usam as dependências normais do projeto.
+
+```powershell
+npm.cmd install --prefix private/audio-alignment --no-save --no-package-lock onnxruntime-node@1.31.1 audio-decode@4.3.1
+curl.exe -fL 'https://huggingface.co/Xenova/wav2vec2-base-960h/resolve/a19f851/onnx/model_quantized.onnx' -o private/audio-alignment/model.onnx
+curl.exe -fL 'https://huggingface.co/Xenova/wav2vec2-base-960h/resolve/a19f851/vocab.json' -o private/audio-alignment/vocab.json
+```
+
+O comando processa o roteiro e o MP3 localmente com Wav2Vec2. [Modelo ONNX](https://huggingface.co/Xenova/wav2vec2-base-960h/tree/main/onnx)
+
+### Medir, conferir e aplicar
+
+```powershell
+npm.cmd run audio:align -- content/books/fanfic/chapters/ch-002.json --dry-run
+npm.cmd run audio:align -- content/books/fanfic/chapters/ch-002.json --report private/audio-alignment/ch-002-report.json
+npm.cmd run audio:align -- content/books/fanfic/chapters/ch-002.json --apply private/audio-alignment/ch-002-report.json
+```
+
+Use `--page p001` e `--level simple` para limitar a medição. Por padrão, o comando reaproveita as marcas completas. Use `--force` para medir novamente. A opção `--report` pede um nome de arquivo novo e informa a cobertura por página e nível. Confira as marcas antes de aplicar, sobretudo as sinalizadas para escuta. A aplicação reconfere o roteiro e o MP3 e incrementa as revisões quando houver mudanças.
+
+O alinhador trabalha com roteiro inglês. Quando encontra algarismos, sinaliza a faixa para revisão, pois a pronúncia pode depender do contexto. Nesses casos, confira os tempos pelo procedimento manual.
+
+### Conferência manual
+
+1. Extraia o roteiro e o hash da página e do nível com `npm run audio:text -- content/books/fanfic/chapters/ch-001.json p001 simple`. Verifique se o hash coincide com o da faixa.
+2. Alinhe o roteiro à gravação final. Nos capítulos 1 e 2, o alinhamento foi feito localmente com Wav2Vec2. Cada nível tem sua própria faixa e seus próprios tempos. [Alinhamento com Wav2Vec2](https://docs.pytorch.org/audio/stable/tutorials/forced_alignment_tutorial.html)
+3. Grave os limites medidos em `audio[nivel].cues`, com `blockId`, `startMs` e `endMs`. Siga a ordem editorial e confirme que o último intervalo cabe na duração do MP3. Confira pela escuta se o início de cada bloco preserva a primeira palavra e se a transição soa natural.
+4. Atualize `contentRevision` do capítulo e da obra. Execute `npm run validate:content` e `npm test`. No leitor, use **Ouvir bloco** no início e no meio de uma faixa de cada nível. Confira a posição na barra e teste pausa, velocidade e busca.
+
+Reutilize as marcas quando o MP3 for reaproveitado. Se uma faixa for regravada, meça novamente os tempos, mesmo quando a voz e o hash coincidirem. Se o alinhamento ainda estiver em preparação, registre as faixas pendentes no relatório editorial.
+
 ## Controlar consumo, validar e publicar
 
 Os limites iniciais são `AUDIO_MAX_CHARACTERS=100000` por execução e `AUDIO_MONTHLY_CHARACTERS=800000` no total mensal. Antes de cada chamada, o gerador reserva os caracteres em `private/audio-usage.sqlite`, por mês UTC e categoria de voz. A reserva persiste mesmo após falha. A execução seguinte reutiliza faixas válidas e reserva novamente qualquer requisição necessária. Preserve esse arquivo entre sessões. Ele cobre este ambiente local. Outros computadores, serviços e diferenças de tarifação podem produzir totais diferentes no faturamento do Google. Confira o painel de faturamento e configure alertas no projeto.

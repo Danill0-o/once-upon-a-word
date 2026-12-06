@@ -25,6 +25,7 @@ const routes = new Map([
   ['js/storage.mjs', ['js/storage.mjs', 'text/javascript; charset=utf-8']],
   ['js/speech.mjs', ['js/speech.mjs', 'text/javascript; charset=utf-8']],
   ['js/audio-player.mjs', ['js/audio-player.mjs', 'text/javascript; charset=utf-8']],
+  ['js/media-session.mjs', ['js/media-session.mjs', 'text/javascript; charset=utf-8']],
   ['js/sleep-timer.mjs', ['js/sleep-timer.mjs', 'text/javascript; charset=utf-8']],
   ['css/base.css', ['css/base.css', 'text/css; charset=utf-8']],
   ['assets/profile/avatar.png', ['assets/profile/avatar.png', 'image/png']],

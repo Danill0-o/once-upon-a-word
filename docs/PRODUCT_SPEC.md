@@ -105,11 +105,11 @@ A tela dedicada de audiolivro reutiliza o mesmo player, o nível atual e as faix
 
 ### 7.2 Narração de qualidade — arquivos gerados previamente
 
-Usar MP3 por **página e versão** (opcionalmente por bloco). Página possui referência de áudio por nível. O arquivo contém exclusivamente o inglês daquela página/versão, respeitando ordem e pausas. Não narrar tradução ou notas por engano. Use uma voz consistente por obra/versão e o mesmo sotaque preferencial. Escolher voz após testar amostras com a leitora; não presumir que a voz australiana é obrigatória. Nomes próprios podem exigir léxico/pronúncia SSML aprovado, sem mudar o texto mostrado. Evitar narração de letras de músicas.
+Usar um MP3 por **página e nível**, com a voz padrão `en-GB-Chirp3-HD-Gacrux`. O arquivo contém o inglês daquela página e nível na ordem editorial. O roteiro exclui traduções, texto alternativo e materiais que não façam parte da narrativa da faixa.
 
 Player HTMLAudioElement: play, pause, seek, duração/posição, taxa, replay, avançar/retroceder ~10s, próxima página. Carregar apenas metadados inicialmente; não pré-baixar toda a obra. Se áudio faltar/404/estiver desatualizado, usar Web Speech e indicar discretamente “Voz do dispositivo”. Se nenhuma síntese estiver disponível, continuar leitura sem áudio. Parar áudio em mudança de capítulo/página/nível; não misturar arquivos de versões diferentes. Se ouvir palavra durante narração, pausar; depois retornar ao ponto anterior por comando explícito, não tocar dois áudios simultaneamente.
 
-MVP: sincronização por página. Extensão: `cues` por bloco com tempos em ms medidos e validados (ou produzidos ao juntar trechos de áudio). Destacar bloco e rolar somente se a leitora ativar acompanhamento. Não simular timings estimados como sincronização precisa; não adicionar alinhamento palavra a palavra na primeira versão. Modo “Ouvir” pode ampliar player e permitir ouvir páginas consecutivas, quando o navegador permitir continuidade, com desligamento por padrão para evitar surpresa.
+Cada MP3 entregue como narração finalizada deve ter uma marca `cues` medida e conferida para cada bloco editorial. **Ouvir bloco** inicia o MP3 no `startMs` correspondente, continua na faixa da página e usa os controles do player principal. **Acompanhar texto** ativa o destaque e a rolagem por bloco. Capítulos sem MP3 ou sem marcas disponíveis podem usar a voz do dispositivo. A etapa de alinhamento segue o [guia de narração](AUDIO_GENERATION.md#alinhar-os-blocos-ao-mp3-final).
 
 ### 7.3 Provedores externos/local (somente scripts de produção)
 
@@ -283,7 +283,7 @@ Ilustrações especialmente adequadas: quarto com flores pintadas e colcha creme
 1. Proprietário salva texto original privado fora do Git público; fornece ao ChatGPT/Codex o capítulo e `docs/CONTENT_AUTHORING.md`, schema e terminologia do livro.
 2. Agente propõe mapa de páginas/blocos e gera versões/traduções/glossário alinhados. Revisar continuidade, fidelidade e cobertura. Se o capítulo for longo, produzir vários lotes com IDs previamente definidos.
 3. Gerar prompts de imagens de acordo com cada página e guia visual, sem necessidade de uma imagem por página. Receber arquivos do proprietário, converter para WebP com dimensões úteis (ex.: ~1200 px lado maior, qualidade adequada) e alt. Não chamar gerador de imagem automaticamente no site.
-4. Opcionalmente gerar áudio de `simple` primeiro e outras versões depois; ausência de MP3 não bloqueia publicação. Validar voz/nomes e áudio amostral. Registrar metadados/hash.
+4. Gerar as faixas nos níveis desejados. Verificar a voz e a pronúncia dos nomes. Para cada MP3 final, registrar metadados, hash e marcas medidas de todos os blocos. Um capítulo pode ser publicado como texto enquanto a narração estiver em preparação.
 5. Acrescentar JSON/arquivos e entrada em `book.json`. Não mudar código para adicionar capítulo. `npm run validate:content`, `npm test`, revisão visual. Em atualização editorial, aumentar `contentRevision`, preservar IDs e regenerar apenas áudio alterado.
 6. Commit e push de conteúdo autorizado; CI valida e publica. A PWA detecta atualização da biblioteca, sem apagar progresso. Caso de pacote privado: gerar pacote local e compartilhar com a leitora em vez de publicar o texto.
 

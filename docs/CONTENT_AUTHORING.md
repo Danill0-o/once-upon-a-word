@@ -146,9 +146,11 @@ A conversão mantém a proporção e reduz apenas imagens cujo lado maior excede
 
 Para trocar uma ilustração, use `--replace i001` e digite `SIM` quando o terminal pedir confirmação. Se omitir a posição nessa operação, o comando usa a posição existente. O comando incrementa as revisões do capítulo e do livro e valida o catálogo correspondente, inclusive quando o capítulo pertence a uma árvore privada.
 
+Para autorizar que uma ilustração apareça no seletor **Páginas ilustradas**, acrescente `"preview": true` ao item de `illustrations` daquela página. A marca vale para aquela ocorrência, inclusive em imagens reutilizadas. Se a página não tiver uma imagem aprovada para prévia, o seletor mostra apenas seu número. Preserve a ordem editorial do array `pages`.
+
 ## 7. Prepare o inglês para ouvir
 
-No MVP, entregue o texto por página e nível. O proprietário pode produzir os MP3 depois, com uma única voz inglesa, seguindo o [guia de geração local](AUDIO_GENERATION.md). O gerador preenche os quatro campos da faixa e atualiza as revisões do capítulo e do livro. O acompanhamento disponível nesta etapa é por página inteira. As marcas opcionais descritas abaixo pertencem ao contrato para edições futuras.
+Entregue o texto por página e nível. O proprietário pode produzir os MP3 depois, seguindo o [guia de geração local](AUDIO_GENERATION.md). O gerador preenche os quatro campos da faixa e atualiza as revisões do capítulo e do livro. O alinhamento é feito sobre o MP3 final. Toda faixa entregue como narração concluída deve trazer uma marca medida para cada bloco da página naquele nível.
 
 A unidade de narração é **página + nível**. O texto exato do MP3 vem de `blocks[].versions[nivel].sentences[].text`, na ordem do capítulo. Junte frases de um bloco com um espaço ASCII e blocos com duas quebras LF. Use UTF-8 sem BOM nem quebra final. Mantenha aspas, apóstrofos e pontuação. A narração inclui só o inglês narrativo da versão escolhida. Preserve notas, alt, glossário e traduções fora da faixa.
 
@@ -171,9 +173,11 @@ page.audio.simple = {
 };
 ```
 
-**Sincronização e destaque.** Por padrão a faixa acompanha a página inteira. Se houver medições reais do arquivo final, acrescente `cues` à faixa. Cada item contém `blockId`, `startMs` inclusivo e `endMs` exclusivo, em milissegundos inteiros a partir do início do MP3, na velocidade original. Os blocos devem pertencer à página, em ordem de leitura, com intervalos positivos, sem sobreposição, dentro da duração ouvida. Silêncios entre marcas são permitidos. Exemplo de formato: `{"blockId":"b003","startMs":0,"endMs":4200}`. **4200 é ilustrativo**. Quando não houver medições, omita `cues`. Para rever um corte, escute a transição entre dois blocos. Confira também o último tempo contra a duração real. Acompanhamento opcional destaca apenas o bloco cujo intervalo contém a posição do player. O contrato v1 dispensa marcações temporais por palavra.
+**Sincronização e destaque.** Preencha `audio[nivel].cues` com uma entrada por bloco, usando os IDs e a ordem de `pages[].blocks`. Cada entrada traz `blockId`, `startMs` inclusivo e `endMs` exclusivo. Use milissegundos inteiros desde o início do MP3 na velocidade original, com intervalos positivos, sem sobreposição e dentro da duração da faixa. Silêncios entre marcas são permitidos. A marca `{"blockId":"b003","startMs":0,"endMs":4200}` ilustra o formato. O schema v1 mantém `cues` opcional para preservar a leitura de rascunhos e capítulos antigos. Enquanto faltar uma medição, omita as marcas pendentes e registre a faixa no relatório.
 
 **Pronúncia sob demanda.** Uma palavra, expressão, seleção ou frase pode ser lida pela voz inglesa do dispositivo a partir de seu texto. Não é preciso produzir clipes individuais. Ao ouvir uma palavra durante a narração da página, o leitor pausa o MP3, guarda a posição e pronuncia só a seleção. A retomada exige ação da leitora. Trocar nível, página ou capítulo encerra a fala anterior. A voz do dispositivo também atende à página sem MP3 e depende das vozes disponíveis. A leitura e a tradução funcionam mesmo sem voz.
+
+**Ouvir bloco** usa `startMs` para buscar na faixa da página e continua a reprodução a partir dali, com a voz do MP3 e acesso à barra de progresso, à velocidade e aos saltos de 10 segundos. **Acompanhar texto** destaca o bloco correspondente à posição na faixa. A voz do dispositivo é a alternativa quando falta o arquivo ou a marca. Faça a medição e a conferência para cada nível separadamente. Incremente as revisões do capítulo e da obra ao acrescentar ou revisar marcas. [Procedimento de alinhamento](AUDIO_GENERATION.md#alinhar-os-blocos-ao-mp3-final)
 
 Se mudar uma frase inglesa, refaça a faixa daquela página/nível ou retire temporariamente sua referência. Se regravar com outra voz ou velocidade, meça novamente as marcas mesmo que o texto e seu hash permaneçam iguais. Não declare um MP3, duração, hash ou sincronização que não tenha sido produzido e conferido.
 
@@ -214,7 +218,7 @@ content/
 
 **Em um chat com ferramentas**, entregue os arquivos com esses nomes e caminhos. **Em um chat só de texto**, rotule cada arquivo pelo caminho exato e entregue seu conteúdo integral em um bloco copiável. Para que a instalação consista apenas em copiar arquivos, peça também a versão atual de `book.json` e de `terminology.json`, quando já existirem. Devolva-os completos com as alterações incorporadas, preservando todos os capítulos e termos anteriores. Se receber apenas o capítulo, entregue as entradas de índice à parte. Não use reticências no JSON final. Se o limite da sessão interromper o capítulo, entregue no relatório os IDs concluídos, a próxima página e os parágrafos restantes. Retome o mapa antes de montar o JSON instalável. Um lote incompleto permanece em rascunho.
 
-**Aceite da entrega.** Entregue o mapa de cobertura por parágrafo, a lista de arquivos realmente produzidos, as propostas de mídia ainda pendentes, as mudanças de índices e terminologia e qualquer dúvida para a autora. Revise página a página os fatos, interlocutores, ordem, fluência das três versões, traduções e posição das artes. Verifique uma expressão repetida e um trecho parcial. Escute cada faixa entregue e confira suas marcas, se houver.
+**Aceite da entrega.** Entregue o mapa de cobertura por parágrafo, a lista de arquivos realmente produzidos, as propostas de mídia ainda pendentes, as mudanças de índices e terminologia e qualquer dúvida para a autora. Revise página a página os fatos, interlocutores, ordem, fluência das três versões, traduções e posição das artes. Verifique uma expressão repetida e um trecho parcial. Para cada faixa entregue como narração concluída, confira a cobertura das marcas, os pontos de entrada e a reprodução pelo botão **Ouvir bloco** no player.
 
 No projeto, instale as dependências de desenvolvimento com `npm ci` e execute:
 

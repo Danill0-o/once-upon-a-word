@@ -10,6 +10,18 @@ import { anchor, narration, textHash, validateCatalog } from '../scripts/validat
 const demo = new URL('../content/', import.meta.url);
 const sample = 'books/demo/chapters/ch-001.json';
 
+test('as faixas dos capítulos publicados têm marcas para todos os blocos nos três níveis', async () => {
+  for (const chapterId of ['ch-001', 'ch-002']) {
+    const chapter = await load(new URL(`books/fanfic/chapters/${chapterId}.json`, demo));
+    for (const page of chapter.pages) {
+      for (const level of ['simple', 'intermediate', 'literal']) {
+        assert.deepEqual(page.audio[level]?.cues?.map(cue => cue.blockId), page.blocks.map(block => block.id),
+          `${chapterId}/${page.id}/${level}`);
+      }
+    }
+  }
+});
+
 test('o capítulo 2 preserva a ordem editorial e exibe uma ilustração por página', async () => {
   const chapter = await load(new URL('books/fanfic/chapters/ch-002.json', demo));
   assert.equal(chapter.pages.length, 26);

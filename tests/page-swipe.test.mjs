@@ -92,3 +92,42 @@ test('bordas, controles, seleção, toque prolongado e zoom ficam com o navegado
   send('touchend', 2100, [], [touch(100, 200)]);
   assert.deepEqual(steps, []);
 });
+
+test('arraste horizontal emite onDrag e cancelamento chama onDragCancel sem navegar', () => {
+  const handlers = new Map();
+  const drags = [];
+  let cancels = 0;
+  let navigated = null;
+  const surface = {
+    toggleAttribute() {},
+    addEventListener(type, listener) { handlers.set(type, listener); }
+  };
+  const viewport = {
+    innerWidth: 360, scrollY: 0,
+    visualViewport: new EventTarget(),
+    getSelection: () => ({ isCollapsed: true })
+  };
+  bindPageSwipe(surface, {
+    getPage: () => 'p001',
+    onDrag: dx => drags.push(dx),
+    onDragCancel: () => { cancels++; },
+    onNavigate: (step, opts) => { navigated = { step, opts }; },
+    viewport
+  });
+  const emit = (type, timeStamp, touches, changedTouches = []) => handlers.get(type)({
+    timeStamp, touches, changedTouches, target: { closest: () => null }
+  });
+
+  emit('touchstart', 0, [touch(200, 200)]);
+  emit('touchmove', 40, [touch(170, 202)]);
+  emit('touchend', 100, [], [touch(175, 202)]);
+  assert.deepEqual(drags, [-30]);
+  assert.equal(cancels, 1);
+  assert.equal(navigated, null);
+
+  emit('touchstart', 200, [touch(240, 200)]);
+  emit('touchmove', 250, [touch(180, 202)]);
+  emit('touchend', 310, [], [touch(120, 204)]);
+  assert.deepEqual(navigated, { step: -1, opts: { fromSwipe: true } });
+  assert.equal(cancels, 1);
+});

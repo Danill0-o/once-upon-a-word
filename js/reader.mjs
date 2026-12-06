@@ -1,5 +1,6 @@
 import { createAudioPlayer } from './audio-player.mjs';
 import { createImmersiveMode } from './immersive.mjs';
+import { createAudiobookMediaSession } from './media-session.mjs';
 import { chapterDownloadUrl, createDownloads, offlineLevels } from './offline.mjs';
 import { bindPageSwipe } from './page-swipe.mjs';
 import { observeReaderLayout } from './reader-layout.mjs';
@@ -11,7 +12,7 @@ import {
 } from './glossary.mjs';
 import { createSpeechController } from './speech.mjs';
 import { createSleepTimer } from './sleep-timer.mjs';
-import { createStore, resolveSavedPosition } from './storage.mjs';
+import { createStore, resolveFavoriteTarget, resolveSavedPosition } from './storage.mjs';
 
 const el = id => document.getElementById(id);
 const RATES = [0.75, 0.9, 1, 1.15];
@@ -36,6 +37,7 @@ let openPtBlocks = new Set();
 let openOriginalBlocks = new Set();
 let monogramCounter = 0;
 let pageTurnAnimation = null;
+let lastDragOffset = 0;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 const immersive = createImmersiveMode({
@@ -78,9 +80,10 @@ const player = createAudioPlayer({
     pronounceBtn: el('pronounce'),
     statusEl: el('audio-status')
   },
+  onTrackChange: updateAudiobookMedia,
   onPageEnd: page => {
     if (currentChapter?.pages[pageIndex] !== page || !mayContinueAudio()) return;
-    if (location.hash === pageRoute(isAudiobook() ? 'listen' : 'read', page)) {
+    if (matchesPageRoute(isAudiobook() ? 'listen' : 'read', page)) {
       movePage(1, { autoPlay: mayContinueAudio });
     }
   },
@@ -89,7 +92,7 @@ const player = createAudioPlayer({
     for (const section of el('passage').querySelectorAll('.reading-block')) {
       const isMatch = Boolean(blockId) && section.dataset.blockId === blockId;
       section.classList.toggle('is-cue-active', isMatch);
-      if (isMatch && prefs.followCues) {
+      if (isMatch && prefs.followCues && !readingDialogOpen()) {
         section.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       }
     }
@@ -102,17 +105,58 @@ const sleepTimer = createSleepTimer(() => {
   el('sleep-timer-status').textContent = 'Tempo encerrado. Narração pausada.';
 });
 
+const audiobookMedia = createAudiobookMediaSession({
+  audio: el('track'),
+  player,
+  canControl: () => {
+    const page = currentChapter?.pages[pageIndex];
+    return isAudiobook() && page && matchesPageRoute('listen', page) && !sleepTimer.check();
+  },
+  navigate: step => {
+    const wasPlaying = !el('track').paused && !el('track').ended;
+    movePage(step, { autoPlay: () => wasPlaying && isAudiobook() && !sleepTimer.check() });
+  }
+});
+
+function updateAudiobookMedia(page) {
+  if (!page || !isAudiobook() || currentChapter?.pages[pageIndex] !== page) {
+    audiobookMedia.setTrack(null);
+    return;
+  }
+  audiobookMedia.setTrack({
+    hasPrevious: pageIndex > 0,
+    hasNext: pageIndex < currentChapter.pages.length - 1,
+    metadata: {
+      title: `${currentChapter.title} · Página ${pageIndex + 1} de ${currentChapter.pages.length}`,
+      album: currentBook.data.title,
+      artist: currentBook.data.author || '',
+      artwork: [{ src: new URL('./assets/icons/app-512.png', location.href).href, sizes: '512x512', type: 'image/png' }]
+    }
+  });
+}
+
 function isAudiobook() {
   return !el('view-audiobook').hidden;
 }
 
 function mayContinueAudio() {
   if (isAudiobook()) return !sleepTimer.check();
-  return !el('view-reader').hidden && prefs.autoAdvance;
+  return !el('view-reader').hidden && !readingDialogOpen() && prefs.autoAdvance;
 }
 
-function pageRoute(mode, page) {
-  return `#/${mode}/${currentBook.data.id}/${currentChapter.id}/${page.id}`;
+function readingDialogOpen() {
+  return el('compare-dialog').open || el('page-picker').open;
+}
+
+function pageRoute(mode, page, blockId) {
+  const route = `#/${mode}/${currentBook.data.id}/${currentChapter.id}/${page.id}`;
+  return blockId ? route + '/' + blockId : route;
+}
+
+function matchesPageRoute(mode, page) {
+  const route = pageRoute(mode, page);
+  return location.hash === route
+    || (mode === 'read' && location.hash.startsWith(route + '/'));
 }
 
 async function fetchJson(url) {
@@ -140,8 +184,12 @@ function applyPreferences() {
     btn.setAttribute('aria-pressed', String(btn.dataset.level === prefs.level));
   }
   el('translation').checked = prefs.showTranslation;
-  el('toggle-translation').setAttribute('aria-pressed', String(prefs.showTranslation));
-  el('toggle-translation-label').textContent = prefs.showTranslation ? 'Ocultar tradução' : 'Mostrar tradução';
+  const toggleBtn = el('toggle-translation');
+  toggleBtn.setAttribute('aria-pressed', String(prefs.showTranslation));
+  const translationTitle = prefs.showTranslation ? 'Ocultar tradução em português' : 'Mostrar tradução em português';
+  toggleBtn.setAttribute('aria-label', translationTitle);
+  toggleBtn.title = translationTitle;
+  el('toggle-translation-label').textContent = 'Tradução';
   el('rate-select').value = String(prefs.rate);
   const rateText = formatRateLabel(prefs.rate);
   el('audio-rate-btn').textContent = rateText;
@@ -196,7 +244,10 @@ function updateTopBar(viewId) {
 }
 
 function showView(viewId) {
+  el('compare-dialog').close?.();
+  el('page-picker').close?.();
   const listening = viewId === 'view-audiobook';
+  if (!listening) audiobookMedia.setTrack(null);
   if (isAudiobook() && !listening) {
     sleepTimer.clear();
     el('sleep-timer').value = '0';
@@ -210,9 +261,15 @@ function showView(viewId) {
     el(id).hidden = id !== viewId;
   }
   dock.hidden = !listening && viewId !== 'view-reader';
+  el('chapter-progress').hidden = viewId !== 'view-reader';
   document.title = `${listening ? 'Audiolivro' : 'Leitura'} · Once Upon a Word`;
   updateTopBar(viewId);
   if (viewId !== 'view-reader') {
+    const passage = el('passage');
+    passage.classList.remove('is-swiping');
+    passage.style.transform = '';
+    passage.style.opacity = '';
+    lastDragOffset = 0;
     immersive.setActive(false, { preservePosition: false, focus: false });
     setSettingsOpen(false, { focus: false });
     if (!listening) player.stopAll();
@@ -238,6 +295,37 @@ function formattedRanges(text, ranges = []) {
   }
   if (cursor < text.length) fragment.append(text.slice(cursor));
   return fragment;
+}
+
+function renderComparisonVersion(target, version) {
+  target.replaceChildren();
+  version.sentences.forEach((sentence, index) => {
+    if (index) target.append(' ');
+    target.append(formattedRanges(sentence.text, sentence.emphasis));
+  });
+}
+
+function openComparison(block, trigger) {
+  const currentLevel = prefs.level;
+  const select = el('compare-level');
+  select.replaceChildren(...Object.entries(offlineLevels)
+    .filter(([level]) => level !== currentLevel)
+    .map(([level, label]) => new Option(label, level)));
+  select.value = currentLevel === 'intermediate' ? 'simple' : 'intermediate';
+
+  el('compare-current-level').textContent = offlineLevels[currentLevel];
+  renderComparisonVersion(el('compare-current-text'), block.versions[currentLevel]);
+  select.onchange = () => {
+    el('compare-other-level').textContent = offlineLevels[select.value];
+    renderComparisonVersion(el('compare-other-text'), block.versions[select.value]);
+  };
+  select.onchange();
+
+  closeHelp();
+  trigger.focus({ preventScroll: true });
+  const dialog = el('compare-dialog');
+  dialog.showModal();
+  dialog.scrollTop = 0;
 }
 
 function createFigure(img, baseUrl, rev) {
@@ -369,13 +457,16 @@ function drawPassage() {
 
     const actions = document.createElement('div');
     actions.className = 'block-actions';
+    actions.lang = 'pt-BR';
 
     const btnListen = document.createElement('button');
     btnListen.type = 'button';
     btnListen.className = 'block-action-btn';
     btnListen.textContent = 'Ouvir bloco';
-    btnListen.disabled = !speech.supported;
-    btnListen.onclick = () => player.speakSentences(version.sentences.map(s => s.text));
+    const hasCue = page.audio?.[level]?.cues?.some(cue => cue.blockId === block.id);
+    btnListen.disabled = !hasCue && !speech.supported;
+    if (hasCue) btnListen.title = 'Iniciar a narração neste bloco';
+    btnListen.onclick = () => player.playBlock(block.id);
 
     const btnPt = document.createElement('button');
     btnPt.type = 'button';
@@ -410,7 +501,30 @@ function drawPassage() {
     btnSentences.textContent = 'Ajuda por frase';
     btnSentences.onclick = () => openBlockSentenceHelp(block);
 
-    actions.append(btnListen, btnPt, btnOrig, btnSentences);
+    const btnFavorite = document.createElement('button');
+    btnFavorite.type = 'button';
+    btnFavorite.className = 'block-action-btn';
+    btnFavorite.textContent = 'Favoritar trecho';
+    const ref = { bookId: currentChapter.bookId, chapterId: currentChapter.id, pageId: page.id, blockId: block.id };
+    btnFavorite.setAttribute('aria-pressed', String(store.isBlockFavorite(ref)));
+    btnFavorite.onclick = () => {
+      if (!currentPageFavorite() || currentChapter.pages[pageIndex] !== page) return;
+      const favorite = !store.isBlockFavorite(ref);
+      const persisted = store.setBlockFavorite(ref, favorite);
+      btnFavorite.setAttribute('aria-pressed', String(favorite));
+      el('favorite-feedback').textContent = (favorite ? 'Trecho adicionado aos favoritos.' : 'Trecho removido dos favoritos.')
+        + (persisted ? '' : ' Alteração salva apenas nesta sessão.');
+    };
+
+    const btnCompare = document.createElement('button');
+    btnCompare.type = 'button';
+    btnCompare.className = 'block-action-btn';
+    btnCompare.textContent = 'Comparar níveis';
+    btnCompare.setAttribute('aria-haspopup', 'dialog');
+    btnCompare.hidden = typeof el('compare-dialog').showModal !== 'function';
+    btnCompare.onclick = () => openComparison(block, btnCompare);
+
+    actions.append(btnListen, btnPt, btnOrig, btnSentences, btnFavorite, btnCompare);
     section.append(actions);
     passage.append(section);
 
@@ -691,12 +805,17 @@ function currentPageFavorite() {
   if (!currentBook || !page || currentBook.data.id !== currentChapter.bookId) return null;
   const { bookId, id: chapterId } = currentChapter;
   const pageId = page.id;
-  if (location.hash !== `#/read/${bookId}/${chapterId}/${pageId}`) return null;
+  if (!matchesPageRoute('read', page)) return null;
   return { bookId, chapterId, pageId };
 }
 
 function updateFavoritePage() {
-  el('favorite-page').setAttribute('aria-pressed', String(store.isPageFavorite(currentPageFavorite())));
+  const isFav = store.isPageFavorite(currentPageFavorite());
+  const btn = el('favorite-page');
+  btn.setAttribute('aria-pressed', String(isFav));
+  const label = isFav ? 'Remover página dos favoritos' : 'Favoritar página';
+  btn.setAttribute('aria-label', label);
+  btn.title = label;
 }
 
 function populatePageSelectors(chapter) {
@@ -712,6 +831,41 @@ function populatePageSelectors(chapter) {
   const single = total <= 1;
   headerSelect.disabled = single;
   bottomSelect.disabled = single;
+  el('open-page-picker').hidden = single || typeof el('page-picker').showModal !== 'function';
+}
+
+function openPagePicker() {
+  const dialog = el('page-picker');
+  const list = el('page-picker-list');
+  list.replaceChildren();
+  currentChapter.pages.forEach((page, index) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    const label = 'Página ' + (index + 1);
+    if (index === pageIndex) button.setAttribute('aria-current', 'page');
+    const preview = page.illustrations.find(item => item.preview === true);
+    if (preview) {
+      const image = document.createElement('img');
+      const url = new URL(preview.src, currentChapterUrl);
+      url.searchParams.set('rev', currentChapter.contentRevision);
+      image.src = url.href;
+      image.alt = '';
+      image.loading = 'lazy';
+      image.onerror = () => image.remove();
+      button.append(image);
+    }
+    button.append(label);
+    button.onclick = () => {
+      dialog.close();
+      goToPage(index);
+    };
+    list.append(button);
+  });
+  el('open-page-picker').focus({ preventScroll: true });
+  dialog.showModal();
+  const active = list.querySelector('[aria-current]');
+  active?.focus({ preventScroll: true });
+  active?.scrollIntoView({ block: 'nearest' });
 }
 
 function updateAudiobookPage(page) {
@@ -730,9 +884,10 @@ function updateAudiobookPage(page) {
   saveCurrentProgress();
 }
 
-function updateReadingPage(page, focusBlockId, direction) {
+function updateReadingPage(page, { focusBlockId, focusAnchor, direction, fromSwipe }) {
   el('chapter-eyebrow').textContent = `CAPÍTULO ${currentChapter.number} · PÁGINA ${pageIndex + 1} DE ${currentChapter.pages.length}`;
   el('chapter-heading').textContent = currentChapter.title;
+  el('chapter-progress-bar').style.width = `${((pageIndex + 1) / currentChapter.pages.length) * 100}%`;
   el('open-audiobook').href = pageRoute('listen', page);
   el('page-select').value = String(pageIndex);
   el('prev').disabled = pageIndex === 0;
@@ -748,33 +903,52 @@ function updateReadingPage(page, focusBlockId, direction) {
     const target = el('passage').querySelector(`.reading-block[data-block-id="${CSS.escape(focusBlockId)}"]`);
     if (target) {
       target.scrollIntoView({ block: 'start', behavior: 'instant' });
+      if (focusAnchor) {
+        target.tabIndex = -1;
+        target.focus({ preventScroll: true });
+      }
     }
   } else {
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
 
   saveCurrentProgress(focusBlockId);
+  const passage = el('passage');
+  passage.classList.remove('is-swiping');
+  passage.style.transform = '';
+  passage.style.opacity = '';
+  pageTurnAnimation?.cancel();
   if (direction && !reducedMotion.matches) {
-    pageTurnAnimation = el('passage').animate?.([
-      { opacity: 0.65, transform: `translateX(${direction * 12}px)` },
-      { opacity: 1, transform: 'translateX(0)' }
-    ], { duration: 180, easing: 'ease-out' });
+    const entryX = fromSwipe
+      ? (lastDragOffset > 0 ? -46 : 46)
+      : direction * 36;
+    pageTurnAnimation = passage.animate?.([
+      { opacity: 0.12, transform: `translate3d(${entryX}px, 0, 0) scale(0.99)` },
+      { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)' }
+    ], { duration: fromSwipe ? 300 : 280, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
   }
+  lastDragOffset = 0;
 }
 
-async function showPage({ preserveBlockId = '', scrollToBlockId = '', syncHash = true, autoPlay, direction = 0 } = {}) {
+async function showPage({ preserveBlockId = '', scrollToBlockId = '', anchorBlockId = '', syncHash = true,
+  autoPlay, direction = 0, fromSwipe = false } = {}) {
+  el('compare-dialog').close?.();
+  el('page-picker').close?.();
   closeHelp();
   clearSelectionState();
   const page = currentChapter.pages[pageIndex];
   if (!page) return;
   const listening = isAudiobook();
   if (syncHash) {
-    const targetHash = pageRoute(listening ? 'listen' : 'read', page);
+    const targetHash = pageRoute(listening ? 'listen' : 'read', page, anchorBlockId);
     if (location.hash !== targetHash) history.replaceState(null, '', targetHash);
   }
   el('header-page-pill').value = String(pageIndex);
   if (listening) updateAudiobookPage(page);
-  else updateReadingPage(page, preserveBlockId || scrollToBlockId, direction);
+  else updateReadingPage(page, {
+    focusBlockId: anchorBlockId || preserveBlockId || scrollToBlockId,
+    focusAnchor: Boolean(anchorBlockId), direction, fromSwipe
+  });
 
   await player.loadPage({
     chapter: currentChapter,
@@ -1094,12 +1268,13 @@ function renderFavoritesView() {
   const list = el('favorites-list');
   const status = el('favorites-status');
   list.replaceChildren();
-  const favorites = store.getPageFavorites();
-  status.textContent = favorites.length ? '' : 'Você ainda não tem páginas favoritas.';
+  const favorites = [...store.getBlockFavorites(), ...store.getPageFavorites()];
+  const emptyMessage = 'Você ainda não tem favoritos.';
+  status.textContent = favorites.length ? '' : emptyMessage;
   const chapters = new Map();
 
   for (const favorite of favorites) {
-    const { bookId, chapterId, pageId } = favorite;
+    const { bookId, chapterId, pageId, blockId } = favorite;
     const book = bookMap.get(bookId);
     const entry = book?.data.chapters.find(chapter => chapter.id === chapterId);
     const card = document.createElement('li');
@@ -1116,12 +1291,12 @@ function renderFavoritesView() {
     const remove = document.createElement('button');
     remove.type = 'button';
     remove.textContent = 'Remover dos favoritos';
-    remove.setAttribute('aria-label', `Remover dos favoritos · ${title.textContent} · ${pageId}`);
+    remove.setAttribute('aria-label', `Remover dos favoritos · ${title.textContent} · ${blockId || pageId}`);
     remove.onclick = () => {
-      const persisted = store.setPageFavorite(favorite, false);
+      const persisted = blockId ? store.setBlockFavorite(favorite, false) : store.setPageFavorite(favorite, false);
       card.remove();
-      status.textContent = !list.children.length ? 'Você ainda não tem páginas favoritas.'
-        : 'Página removida dos favoritos.';
+      status.textContent = !list.children.length ? emptyMessage
+        : blockId ? 'Trecho removido dos favoritos.' : 'Página removida dos favoritos.';
       if (!persisted) status.textContent += ' Alteração salva apenas nesta sessão.';
       heading.focus({ preventScroll: true });
     };
@@ -1134,23 +1309,31 @@ function renderFavoritesView() {
     if (!chapters.has(key)) chapters.set(key, loadChapterData(book, entry));
     chapters.get(key).then(({ data }) => {
       if (!card.isConnected) return;
-      const index = data.pages.findIndex(page => page.id === pageId);
-      if (index < 0) {
-        preview.textContent = 'Essa página não está disponível nesta edição.';
+      const { pageIndex: index, blockIndex } = resolveFavoriteTarget(favorite, data);
+      const page = data.pages[index];
+      if (!page) {
+        preview.textContent = 'Este favorito está indisponível nesta edição.';
         return;
       }
+      const position = blockIndex >= 0 ? `página ${index + 1}, trecho ${blockIndex + 1}` : `página ${index + 1}`;
       bookTitle.textContent += ` · Página ${index + 1} de ${data.pages.length}`;
-      const sentences = data.pages[index].blocks[0]?.versions[prefs.level]?.sentences ?? [];
-      const text = sentences.map(sentence => sentence.text).join(' ');
-      const characters = Array.from(text);
-      preview.lang = 'en';
-      preview.textContent = characters.length > 180 ? characters.slice(0, 179).join('').trimEnd() + '…' : text;
+      if (blockIndex >= 0) bookTitle.textContent += ` · Trecho ${blockIndex + 1}`;
+      if (blockId && blockIndex < 0) {
+        preview.textContent = 'O trecho está indisponível nesta edição. A página ainda pode ser aberta.';
+      } else {
+        const sentences = page.blocks[Math.max(0, blockIndex)]?.versions[prefs.level]?.sentences ?? [];
+        const text = sentences.map(sentence => sentence.text).join(' ');
+        const characters = Array.from(text);
+        preview.lang = 'en';
+        preview.textContent = characters.length > 180 ? characters.slice(0, 179).join('').trimEnd() + '…' : text;
+      }
       const link = document.createElement('a');
       link.className = 'favorites-link';
-      link.href = `#/read/${bookId}/${chapterId}/${pageId}`;
-      link.textContent = 'Abrir página';
-      link.setAttribute('aria-label', `Abrir página ${index + 1} de ${entry.title}`);
-      remove.setAttribute('aria-label', `Remover dos favoritos · ${entry.title} · página ${index + 1}`);
+      const target = `#/read/${bookId}/${chapterId}/${page.id}`;
+      link.href = blockIndex >= 0 ? target + '/' + blockId : target;
+      link.textContent = blockIndex >= 0 ? 'Abrir trecho' : 'Abrir página';
+      link.setAttribute('aria-label', `Abrir ${position} de ${entry.title}`);
+      remove.setAttribute('aria-label', `Remover dos favoritos · ${entry.title} · ${position}`);
       actions.prepend(link);
     }).catch(() => {
       if (card.isConnected) preview.textContent = 'Abra com conexão para consultar esta página.';
@@ -1163,12 +1346,32 @@ function createDownloadControls(book, entry) {
   try { storage = window.caches; } catch { return null; }
   if (!window.isSecureContext || !storage || !navigator.serviceWorker) return null;
   const downloads = createDownloads(new URL('./', location.href).href, { storage });
-  const controls = document.createElement('div');
-  controls.className = 'chapter-download';
   const options = document.createElement('button');
   options.type = 'button';
-  options.textContent = 'Baixar capítulo';
+  options.className = 'icon-action-btn chapter-download-btn';
+  options.dataset.downloaded = 'false';
   options.setAttribute('aria-expanded', 'false');
+  options.setAttribute('aria-label', `Baixar ${entry.title}`);
+  options.title = 'Baixar capítulo';
+
+  const iconDownload = svgEl('svg', {
+    class: 'icon-svg icon-download', viewBox: '0 0 24 24', 'aria-hidden': 'true',
+    fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round'
+  },
+    svgEl('path', { d: 'M12 4v11m0 0-4-4m4 4 4-4' }),
+    svgEl('path', { d: 'M4 17v1.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V17' })
+  );
+  const iconDownloaded = svgEl('svg', {
+    class: 'icon-svg icon-downloaded', viewBox: '0 0 24 24', 'aria-hidden': 'true',
+    fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round'
+  },
+    svgEl('circle', { cx: 12, cy: 12, r: 9 }),
+    svgEl('path', { d: 'm8.5 12.2 2.4 2.4 4.6-4.8' })
+  );
+  options.append(iconDownload, iconDownloaded);
+
+  const drawer = document.createElement('div');
+  drawer.className = 'chapter-download-drawer';
   const form = document.createElement('form');
   form.className = 'download-options';
   form.hidden = true;
@@ -1189,12 +1392,14 @@ function createDownloadControls(book, entry) {
   hint.textContent = 'Texto e ilustrações sempre incluídos. A narração inclui as faixas disponíveis nos níveis marcados.';
   const save = document.createElement('button');
   save.type = 'submit';
-  save.textContent = 'Salvar para uso offline';
+  save.className = 'primary-btn';
+  save.textContent = 'Salvar offline';
   const remove = document.createElement('button');
   remove.type = 'button';
-  remove.textContent = 'Remover download';
+  remove.textContent = 'Remover';
   remove.hidden = true;
   const status = document.createElement('p');
+  status.className = 'chapter-download-status';
   status.setAttribute('role', 'status');
   const readingSize = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
   const formatSize = bytes => bytes < 1048576 ? readingSize.format(bytes / 1024) + ' KiB'
@@ -1202,7 +1407,10 @@ function createDownloadControls(book, entry) {
   let record;
   const update = saved => {
     record = saved;
-    options.textContent = saved ? 'Opções do download' : 'Baixar capítulo';
+    options.dataset.downloaded = String(Boolean(saved));
+    const label = saved ? `Opções do download · ${entry.title}` : `Baixar ${entry.title}`;
+    options.setAttribute('aria-label', label);
+    options.title = saved ? 'Opções do download offline' : 'Baixar capítulo';
     remove.hidden = !saved;
     for (const input of fieldset.querySelectorAll('input')) input.checked = saved?.levels.includes(input.value) ?? false;
     if (!saved) { status.textContent = ''; return; }
@@ -1215,6 +1423,7 @@ function createDownloadControls(book, entry) {
     options.setAttribute('aria-expanded', String(!form.hidden));
   };
   const busy = value => {
+    options.dataset.busy = String(value);
     fieldset.disabled = value;
     save.disabled = value;
     remove.disabled = value;
@@ -1232,6 +1441,8 @@ function createDownloadControls(book, entry) {
       update(await downloads.download({ book, entry, levels, onProgress: ({ done, total, bytes }) => {
         status.textContent = `Baixando ${done} de ${total} arquivos · ${formatSize(bytes)}`;
       } }));
+      form.hidden = true;
+      options.setAttribute('aria-expanded', 'false');
     } catch (error) {
       status.textContent = (error.name === 'QuotaExceededError' ? 'Espaço insuficiente no navegador.' :
         'Falha no download. ' + (navigator.onLine ? error.message : 'Verifique a conexão.')) +
@@ -1253,12 +1464,12 @@ function createDownloadControls(book, entry) {
     }
   };
   form.append(fieldset, hint, save, remove);
-  controls.append(options, form, status);
+  drawer.append(form);
   downloads.info(book.data.id, entry.id).then(update).catch(() => {
     status.textContent = 'Armazenamento offline indisponível.';
     options.disabled = true;
   });
-  return controls;
+  return { trigger: options, drawer, status };
 }
 
 function renderBookView(bookId) {
@@ -1312,9 +1523,20 @@ function renderBookView(bookId) {
       };
     }
     const listening = document.createElement('a');
-    listening.className = 'favorites-link';
-    listening.textContent = 'Ouvir audiolivro';
+    listening.className = 'action-chip audiobook-chip';
     listening.href = `#/listen/${book.data.id}/${(savedChap || firstChapter).id}`;
+    listening.setAttribute('aria-label', 'Ouvir no modo audiolivro');
+    const headphones = svgEl('svg', {
+      class: 'icon-svg', viewBox: '0 0 24 24', 'aria-hidden': 'true',
+      fill: 'none', stroke: 'currentColor', 'stroke-width': 1.75, 'stroke-linecap': 'round', 'stroke-linejoin': 'round'
+    },
+      svgEl('path', { d: 'M4 13a8 8 0 0 1 16 0' }),
+      svgEl('rect', { x: 3, y: 13, width: 4, height: 7, rx: 1.5 }),
+      svgEl('rect', { x: 17, y: 13, width: 4, height: 7, rx: 1.5 })
+    );
+    const listeningLabel = document.createElement('span');
+    listeningLabel.textContent = 'Audiolivro';
+    listening.append(headphones, listeningLabel);
     const actions = document.createElement('div');
     actions.className = 'book-header-actions';
     actions.append(action, listening);
@@ -1333,6 +1555,10 @@ function renderBookView(bookId) {
 
   book.data.chapters.forEach((chapterEntry, index) => {
     const li = document.createElement('li');
+    li.className = 'chapter-card';
+    const mainRow = document.createElement('div');
+    mainRow.className = 'chapter-card-main';
+
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'chapter-row';
@@ -1353,14 +1579,16 @@ function renderBookView(bookId) {
       const pagePart = saved?.chapterId === chapterEntry.id && saved.pageId ? `/${saved.pageId}` : '';
       location.hash = `#/read/${book.data.id}/${chapterEntry.id}${pagePart}`;
     };
-    li.append(btn);
+    mainRow.append(btn);
     const offline = createDownloadControls(book, chapterEntry);
-    if (offline) li.append(offline);
+    if (offline) mainRow.append(offline.trigger);
+    li.append(mainRow);
+    if (offline) li.append(offline.status, offline.drawer);
     list.append(li);
   });
 }
 
-async function renderReadView(bookId, chapterId, pageId, mode) {
+async function renderReadView(bookId, chapterId, pageId, mode, blockId) {
   const request = ++routeLoadId;
   const wasListening = isAudiobook();
   const listening = mode === 'listen';
@@ -1395,9 +1623,12 @@ async function renderReadView(bookId, chapterId, pageId, mode) {
     populatePageSelectors(currentChapter);
 
     const saved = store.getBookProgress(book.data.id);
+    let anchorBlockId = '';
     if (pageId) {
-      const idx = currentChapter.pages.findIndex(p => p.id === pageId);
-      pageIndex = idx >= 0 ? idx : 0;
+      const requestedBlock = !listening && data.bookId === bookId && data.id === chapterId ? blockId : '';
+      const target = resolveFavoriteTarget({ pageId, blockId: requestedBlock }, currentChapter);
+      pageIndex = Math.max(0, target.pageIndex);
+      if (target.blockIndex >= 0) anchorBlockId = requestedBlock;
     } else if (saved?.chapterId === currentChapter.id) {
       const pos = resolveSavedPosition(saved, currentChapter);
       pageIndex = pos.pageIndex;
@@ -1416,7 +1647,7 @@ async function renderReadView(bookId, chapterId, pageId, mode) {
       window.scrollTo({ top: 0, behavior: 'instant' });
       el('audiobook-heading').focus({ preventScroll: true });
     }
-    await showPage({ scrollToBlockId, syncHash: true });
+    await showPage({ scrollToBlockId, anchorBlockId });
   } catch (error) {
     if (request === routeLoadId) {
       setStatus(error.message || 'Falha ao carregar o capítulo.');
@@ -1428,7 +1659,7 @@ async function syncRoute() {
   const hash = location.hash || '#/';
   const parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
   if ((parts[0] === 'read' || parts[0] === 'listen') && parts[1]) {
-    await renderReadView(parts[1], parts[2], parts[3], parts[0]);
+    await renderReadView(parts[1], parts[2], parts[3], parts[0], parts[4]);
     return;
   }
   routeLoadId++;
@@ -1590,8 +1821,33 @@ function cycleRate() {
 
 function bindEvents() {
   bindPageSwipe(el('view-reader'), {
-    getPage: () => el('view-reader').hidden || !el('help-panel').hidden || el('lightbox').open
+    getPage: () => el('view-reader').hidden || !el('help-panel').hidden || el('lightbox').open || readingDialogOpen()
       ? null : currentChapter?.pages[pageIndex],
+    onDrag: dx => {
+      if (reducedMotion.matches) return;
+      pageTurnAnimation?.cancel();
+      const passage = el('passage');
+      const damped = Math.sign(dx) * Math.min(72, Math.abs(dx) * 0.42);
+      lastDragOffset = damped;
+      passage.classList.add('is-swiping');
+      passage.style.transform = `translate3d(${damped.toFixed(1)}px, 0, 0)`;
+      passage.style.opacity = String(Math.max(0.74, 1 - Math.abs(damped) / 280));
+    },
+    onDragCancel: () => {
+      const passage = el('passage');
+      const startTransform = passage.style.transform;
+      const startOpacity = passage.style.opacity;
+      passage.classList.remove('is-swiping');
+      passage.style.transform = '';
+      passage.style.opacity = '';
+      lastDragOffset = 0;
+      if (!reducedMotion.matches && startTransform) {
+        pageTurnAnimation = passage.animate?.([
+          { transform: startTransform, opacity: Number(startOpacity) || 0.88 },
+          { transform: 'translate3d(0, 0, 0)', opacity: 1 }
+        ], { duration: 220, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+      }
+    },
     onNavigate: movePage
   });
   el('toggle-settings').onclick = () => setSettingsOpen(el('settings-panel').hidden);
@@ -1659,6 +1915,7 @@ function bindEvents() {
   el('audiobook-next').onclick = () => movePage(1);
   el('header-page-pill').onchange = () => goToPage(Number(el('header-page-pill').value));
   el('page-select').onchange = () => goToPage(Number(el('page-select').value));
+  el('open-page-picker').onclick = openPagePicker;
 
   el('sleep-timer').onchange = event => {
     const minutes = Number(event.target.value);
@@ -1709,6 +1966,7 @@ function bindEvents() {
   });
 
   document.addEventListener('keydown', event => {
+    if (readingDialogOpen()) return;
     if (event.key === 'Escape') {
       if (el('lightbox').open) closeLightbox();
       else if (!el('help-panel').hidden) closeHelp();
@@ -1740,6 +1998,7 @@ function bindEvents() {
   });
   window.addEventListener('pagehide', () => {
     saveCurrentProgress();
+    audiobookMedia.setTrack(null);
     player.stopAll();
   });
   window.addEventListener('pageshow', event => {

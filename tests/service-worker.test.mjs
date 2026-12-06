@@ -77,6 +77,7 @@ test('o worker prepara apenas a interface e mantém o escopo no subcaminho', asy
   assert.ok(precache.includes(scope + 'reader.html'));
   assert.ok(precache.includes(scope + 'manifest.webmanifest'));
   assert.ok(precache.includes(scope + 'js/sleep-timer.mjs'));
+  assert.ok(precache.includes(scope + 'js/media-session.mjs'));
   assert.ok(precache.every(url => url.startsWith(scope) && !url.startsWith(scope + 'content/')));
   assert.ok(app.requests.every(({ request }) => request.cache === 'reload'));
   app.setNetwork(() => { throw new Error('offline'); });

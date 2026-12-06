@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createStore } from '../js/storage.mjs';
+import { createStore, resolveFavoriteTarget } from '../js/storage.mjs';
 
 const first = { bookId: 'fanfic', chapterId: 'ch-002', pageId: 'p025' };
 const second = { bookId: 'fanfic', chapterId: 'ch-002', pageId: 'p026' };
@@ -55,4 +55,38 @@ test('favoritos operam na sessão quando o navegador recusa gravar', () => {
   assert.deepEqual(store.getPageFavorites(), [second, first]);
   assert.equal(store.setPageFavorite(first, false), false);
   assert.deepEqual(store.getPageFavorites(), [second]);
+});
+
+test('dois trechos e a página podem ser favoritados e removidos de forma independente', () => {
+  const storage = memoryStorage();
+  const store = createStore(storage);
+  const firstBlock = { ...first, blockId: 'b105' };
+  const secondBlock = { ...first, blockId: 'b106' };
+  store.setPageFavorite(first, true);
+  store.setBlockFavorite(firstBlock, true);
+  store.setBlockFavorite(secondBlock, true);
+  store.setBlockFavorite({ ...firstBlock, pageId: 'p026' }, true);
+  assert.equal(store.setBlockFavorite({ ...first, blockId: 'fora' }, true), false);
+
+  const reopened = createStore(storage);
+  assert.deepEqual(reopened.getPageFavorites(), [first]);
+  assert.deepEqual(reopened.getBlockFavorites(), [secondBlock, firstBlock]);
+  assert.equal(reopened.isBlockFavorite({ ...firstBlock, pageId: 'p026' }), true);
+  reopened.setBlockFavorite({ ...firstBlock, pageId: 'p026' }, false);
+  assert.deepEqual(reopened.getBlockFavorites(), [secondBlock]);
+  assert.deepEqual(reopened.getPageFavorites(), [first]);
+});
+
+test('o favorito encontra um bloco movido e oferece a página anterior se o bloco foi removido', () => {
+  const chapter = {
+    pages: [
+      { id: 'p025', blocks: [{ id: 'b107' }] },
+      { id: 'p026', blocks: [{ id: 'b106' }, { id: 'b105' }] }
+    ]
+  };
+  assert.deepEqual(resolveFavoriteTarget({ ...first, blockId: 'b105' }, chapter), { pageIndex: 1, blockIndex: 1 });
+  assert.deepEqual(resolveFavoriteTarget({ ...first, blockId: 'b108' }, chapter), { pageIndex: 0, blockIndex: -1 });
+  assert.deepEqual(resolveFavoriteTarget(first, chapter), { pageIndex: 0, blockIndex: -1 });
+  assert.deepEqual(resolveFavoriteTarget({ ...first, pageId: 'p999', blockId: 'b108' }, chapter),
+    { pageIndex: -1, blockIndex: -1 });
 });

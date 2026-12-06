@@ -25,7 +25,7 @@ export function formatVoiceLabel(voice) {
  * Coordinate MP3 page narration and Web Speech fallback/snippet playback,
  * ensuring the two engines never play simultaneously.
  */
-export function createAudioPlayer({ audioEl, speech, elements, onCueChange, onPageEnd, positionStore }) {
+export function createAudioPlayer({ audioEl, speech, elements, onCueChange, onPageEnd, onTrackChange, positionStore }) {
   let renderId = 0;
   let playIntent = 0;
   let completionArmed = false;
@@ -106,6 +106,7 @@ export function createAudioPlayer({ audioEl, speech, elements, onCueChange, onPa
   function enterSpeechMode(message) {
     mode = 'speech';
     resetAudioEl();
+    onTrackChange?.(null);
     elements.mp3Box.hidden = true;
     elements.followCuesWrap.hidden = true;
     elements.speechBox.hidden = false;
@@ -189,6 +190,7 @@ export function createAudioPlayer({ audioEl, speech, elements, onCueChange, onPa
       audioEl.playbackRate = currentRate;
       updateTimeDisplay();
       updatePlayButton();
+      onTrackChange?.(page);
       if (shouldPlay()) startMp3();
     } catch {
       if (request === renderId) {
@@ -210,6 +212,33 @@ export function createAudioPlayer({ audioEl, speech, elements, onCueChange, onPa
 
   function speakSnippet(text) {
     return speakSentences([text]);
+  }
+
+  function playBlock(blockId) {
+    const block = currentPage?.blocks.find(item => item.id === blockId);
+    if (!block) return;
+    if (mode === 'loading') {
+      elements.statusEl.textContent = 'A faixa está carregando. Toque novamente em instantes.';
+      return;
+    }
+
+    const cue = currentCues.find(item => item.blockId === blockId);
+    if (mode === 'mp3' && cue) {
+      const start = cue.startMs / 1000;
+      const withinTrack = !Number.isFinite(audioEl.duration) || start < audioEl.duration;
+      if (Number.isFinite(start) && start >= 0 && withinTrack) {
+        if (position) position.resumeAt = null;
+        audioEl.currentTime = start;
+        updateTimeDisplay();
+        startMp3();
+        return;
+      }
+    }
+
+    const label = speakSentences(block.versions[currentLevel].sentences.map(s => s.text))
+      ? 'Narração do bloco · Voz do dispositivo'
+      : 'Narração deste bloco indisponível.';
+    elements.statusEl.textContent = label;
   }
 
   function speakPage() {
@@ -261,29 +290,24 @@ export function createAudioPlayer({ audioEl, speech, elements, onCueChange, onPa
     });
   }
 
+  function playMp3() {
+    if (mode === 'mp3' && audioEl.paused) startMp3();
+  }
+
+  function seekMp3(seconds) {
+    if (mode !== 'mp3' || !Number.isFinite(audioEl.duration) || !Number.isFinite(seconds)) return;
+    if (position) position.resumeAt = null;
+    audioEl.currentTime = Math.max(0, Math.min(audioEl.duration, seconds));
+    updateTimeDisplay();
+  }
+
   elements.playPauseBtn.onclick = () => {
     if (mode !== 'mp3') return;
-    if (audioEl.paused) {
-      startMp3();
-    } else {
-      playIntent++;
-      completionArmed = false;
-      audioEl.pause();
-    }
+    if (audioEl.paused) playMp3();
+    else pausePlayback();
   };
-
-  elements.backBtn.onclick = () => {
-    if (mode !== 'mp3') return;
-    audioEl.currentTime = Math.max(0, (audioEl.currentTime || 0) - 10);
-    updateTimeDisplay();
-  };
-
-  elements.forwardBtn.onclick = () => {
-    if (mode !== 'mp3') return;
-    const duration = Number.isFinite(audioEl.duration) ? audioEl.duration : 0;
-    audioEl.currentTime = Math.min(duration, (audioEl.currentTime || 0) + 10);
-    updateTimeDisplay();
-  };
+  elements.backBtn.onclick = () => seekMp3(audioEl.currentTime - 10);
+  elements.forwardBtn.onclick = () => seekMp3(audioEl.currentTime + 10);
 
   elements.replayBtn.onclick = () => {
     if (mode !== 'mp3') return;
@@ -293,11 +317,7 @@ export function createAudioPlayer({ audioEl, speech, elements, onCueChange, onPa
     startMp3();
   };
 
-  elements.seekInput.oninput = () => {
-    if (mode !== 'mp3') return;
-    audioEl.currentTime = Number(elements.seekInput.value) / 10;
-    updateTimeDisplay();
-  };
+  elements.seekInput.oninput = () => seekMp3(Number(elements.seekInput.value) / 10);
 
   elements.speakBtn.onclick = speakPage;
   elements.speechPauseBtn.onclick = () => {
@@ -339,6 +359,9 @@ export function createAudioPlayer({ audioEl, speech, elements, onCueChange, onPa
 
   return {
     loadPage,
+    playMp3,
+    seekMp3,
+    playBlock,
     speakSentences,
     speakSnippet,
     speakPage,

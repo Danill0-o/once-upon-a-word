@@ -52,7 +52,7 @@ function setupPlayer(positionStore) {
   }
   const page = {
     id: 'p001',
-    blocks: [{ versions: { simple: { sentences: [{ text: 'The last sentence.' }] } } }],
+    blocks: [{ id: 'b001', versions: { simple: { sentences: [{ text: 'The last sentence.' }] } } }],
     audio: { simple: { src: '../audio/ch-001-p001-simple.mp3', textHash: textHash('The last sentence.') } }
   };
   const load = (options = {}) => player.loadPage({
@@ -62,6 +62,47 @@ function setupPlayer(positionStore) {
   });
   return { player, page, end, audio, load, metadata, completed, elements, spoken };
 }
+
+test('ouvir bloco usa a marca do MP3 no player principal e mantém os controles', async () => {
+  const positionStore = { getAudioPosition: () => 4.8, saveAudioPosition() {} };
+  const { player, page, audio, load, metadata, elements, spoken } = setupPlayer(positionStore);
+  page.audio.simple.cues = [{ blockId: 'b001', startMs: 12_350, endMs: 18_000 }];
+  await load();
+
+  player.setRate(0.9);
+  player.playBlock('b001');
+  metadata(42);
+  assert.equal(audio.currentTime, 12.35);
+  assert.equal(audio.playbackRate, 0.9);
+  assert.equal(audio.paused, false);
+  assert.equal(elements.seekInput.value, '124');
+  assert.equal(elements.timeLabel.textContent, '0:12 / 0:42');
+  assert.deepEqual(spoken, []);
+
+  elements.forwardBtn.onclick();
+  assert.equal(audio.currentTime, 22.35);
+  elements.backBtn.onclick();
+  assert.ok(Math.abs(audio.currentTime - 12.35) < 0.001);
+  elements.seekInput.value = '180';
+  elements.seekInput.oninput();
+  assert.equal(audio.currentTime, 18);
+});
+
+test('ouvir bloco sem uma marca disponível recorre à voz do dispositivo', async () => {
+  const { player, page, audio, load, metadata, spoken, elements } = setupPlayer();
+  page.audio.simple.cues = [{ blockId: 'b001', startMs: 12_350, endMs: 18_000 }];
+  await load();
+  metadata(7);
+  player.playBlock('b001');
+  assert.equal(audio.playCalls, 0);
+  assert.deepEqual(spoken[0].parts, ['The last sentence.']);
+  assert.match(elements.statusEl.textContent, /Voz do dispositivo/);
+
+  page.audio = {};
+  await load();
+  player.playBlock('b001');
+  assert.deepEqual(spoken[1].parts, ['The last sentence.']);
+});
 
 test('um MP3 só avança após tocar e terminar, uma vez por reprodução', async () => {
   const { audio, load, end, completed, elements } = setupPlayer();

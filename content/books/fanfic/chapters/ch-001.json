@@ -4,7 +4,7 @@
   "id": "ch-001",
   "number": 1,
   "title": "Capítulo 1 - Epílogo",
-  "contentRevision": 38,
+  "contentRevision": 40,
   "pages": [
     {
       "id": "p001",
@@ -13,7 +13,8 @@
           "id": "i001",
           "src": "../illustrations/ch-001-p001.webp",
           "alt": "Uma mulher lê para uma menina à luz de velas, e um castelo e um dragão parecem surgir do livro.",
-          "placement": "before"
+          "placement": "before",
+          "preview": true
         }
       ],
       "audio": {
@@ -21,19 +22,55 @@
           "src": "../audio/ch-001-p001-simple.mp3",
           "voice": "en-GB-Chirp3-HD-Gacrux",
           "provider": "google-cloud-tts",
-          "textHash": "sha256:34daf6887708550112498ac3b6a01449cec6d885f258fbe7cd9eb1488cde159d"
+          "textHash": "sha256:34daf6887708550112498ac3b6a01449cec6d885f258fbe7cd9eb1488cde159d",
+          "cues": [
+            {
+              "blockId": "b001",
+              "startMs": 447,
+              "endMs": 25572
+            },
+            {
+              "blockId": "b002",
+              "startMs": 26357,
+              "endMs": 35832
+            }
+          ]
         },
         "intermediate": {
           "src": "../audio/ch-001-p001-intermediate.mp3",
           "voice": "en-GB-Chirp3-HD-Gacrux",
           "provider": "google-cloud-tts",
-          "textHash": "sha256:2dc060b1a4b47d6ab45c3e7651ef3ae6a080f997a7d1ec11e302e1190ce6d88b"
+          "textHash": "sha256:2dc060b1a4b47d6ab45c3e7651ef3ae6a080f997a7d1ec11e302e1190ce6d88b",
+          "cues": [
+            {
+              "blockId": "b001",
+              "startMs": 447,
+              "endMs": 25892
+            },
+            {
+              "blockId": "b002",
+              "startMs": 26667,
+              "endMs": 36952
+            }
+          ]
         },
         "literal": {
           "src": "../audio/ch-001-p001-literal.mp3",
           "voice": "en-GB-Chirp3-HD-Gacrux",
           "provider": "google-cloud-tts",
-          "textHash": "sha256:7a523d850ca7c0c834a7d274e8c4a98330ce65eddaf05b3a31aca532bfab5ec5"
+          "textHash": "sha256:7a523d850ca7c0c834a7d274e8c4a98330ce65eddaf05b3a31aca532bfab5ec5",
+          "cues": [
+            {
+              "blockId": "b001",
+              "startMs": 247,
+              "endMs": 30092
+            },
+            {
+              "blockId": "b002",
+              "startMs": 30747,
+              "endMs": 40416
+            }
+          ]
         }
       },
       "blocks": [
@@ -755,7 +792,8 @@
           "id": "i001",
           "src": "../illustrations/ch-001-p002.webp",
           "alt": "Uma jovem segura um pequeno recipiente luminoso diante de um arco em ruínas, entre duas estátuas de anjos.",
-          "placement": "before"
+          "placement": "before",
+          "preview": true
         }
       ],
       "audio": {
@@ -763,19 +801,55 @@
           "src": "../audio/ch-001-p002-simple.mp3",
           "voice": "en-GB-Chirp3-HD-Gacrux",
           "provider": "google-cloud-tts",
-          "textHash": "sha256:e3bdf9f70843450517938e50ff29e5f784128482dbf65721e13774c78d2e98d4"
+          "textHash": "sha256:e3bdf9f70843450517938e50ff29e5f784128482dbf65721e13774c78d2e98d4",
+          "cues": [
+            {
+              "blockId": "b003",
+              "startMs": 20,
+              "endMs": 17872
+            },
+            {
+              "blockId": "b004",
+              "startMs": 18507,
+              "endMs": 37392
+            }
+          ]
         },
         "intermediate": {
           "src": "../audio/ch-001-p002-intermediate.mp3",
           "voice": "en-GB-Chirp3-HD-Gacrux",
           "provider": "google-cloud-tts",
-          "textHash": "sha256:1649d5f9962f8d7354396766853ab6a8c426926237f6d238f7572ecb8c0fcd9d"
+          "textHash": "sha256:1649d5f9962f8d7354396766853ab6a8c426926237f6d238f7572ecb8c0fcd9d",
+          "cues": [
+            {
+              "blockId": "b003",
+              "startMs": 497,
+              "endMs": 21132
+            },
+            {
+              "blockId": "b004",
+              "startMs": 21887,
+              "endMs": 39872
+            }
+          ]
         },
         "literal": {
           "src": "../audio/ch-001-p002-literal.mp3",
           "voice": "en-GB-Chirp3-HD-Gacrux",
           "provider": "google-cloud-tts",
-          "textHash": "sha256:61e2ca85cdd4ad2e540b98897fecb00c5f2b62a9d05b96ff02e800e062c6747d"
+          "textHash": "sha256:61e2ca85cdd4ad2e540b98897fecb00c5f2b62a9d05b96ff02e800e062c6747d",
+          "cues": [
+            {
+              "blockId": "b003",
+              "startMs": 467,
+              "endMs": 22592
+            },
+            {
+              "blockId": "b004",
+              "startMs": 23407,
+              "endMs": 41904
+            }
+          ]
         }
       },
       "blocks": [
@@ -1517,19 +1591,55 @@
           "src": "../audio/ch-001-p003-simple.mp3",
           "voice": "en-GB-Chirp3-HD-Gacrux",
           "provider": "google-cloud-tts",
-          "textHash": "sha256:0dc9c4e7ecda7727991e950dc25b13c7a7eec80c1946ece3cc02f4da68c6d71a"
+          "textHash": "sha256:0dc9c4e7ecda7727991e950dc25b13c7a7eec80c1946ece3cc02f4da68c6d71a",
+          "cues": [
+            {
+              "blockId": "b005",
+              "startMs": 237,
+              "endMs": 13352
+            },
+            {
+              "blockId": "b006",
+              "startMs": 14027,
+              "endMs": 32432
+            }
+          ]
         },
         "intermediate": {
           "src": "../audio/ch-001-p003-intermediate.mp3",
           "voice": "en-GB-Chirp3-HD-Gacrux",
           "provider": "google-cloud-tts",
-          "textHash": "sha256:65fbb451ec09a56da53db1c26b27f09faa95d88b414bde32f0bee3842d119eed"
+          "textHash": "sha256:65fbb451ec09a56da53db1c26b27f09faa95d88b414bde32f0bee3842d119eed",
+          "cues": [
+            {
+              "blockId": "b005",
+              "startMs": 50,
+              "endMs": 13712
+            },
+            {
+              "blockId": "b006",
+              "startMs": 14377,
+              "endMs": 31052
+            }
+          ]
         },
         "literal": {
           "src": "../audio/ch-001-p003-literal.mp3",
           "voice": "en-GB-Chirp3-HD-Gacrux",
           "provider": "google-cloud-tts",
-          "textHash": "sha256:a5abdebe95a2234e3d92906e26588cd613831a5dc95e22627e0452bb0bd75f74"
+          "textHash": "sha256:a5abdebe95a2234e3d92906e26588cd613831a5dc95e22627e0452bb0bd75f74",
+          "cues": [
+            {
+              "blockId": "b005",
+              "startMs": 327,
+              "endMs": 16312
+            },
+            {
+              "blockId": "b006",
+              "startMs": 17087,
+              "endMs": 37344
+            }
+          ]
         }
       },
       "blocks": [
@@ -2111,19 +2221,85 @@
           "src": "../audio/ch-001-p004-simple.mp3",
           "voice": "en-GB-Chirp3-HD-Gacrux",
           "provider": "google-cloud-tts",
-          "textHash": "sha256:a3362823bf4c6c9dd622e589ca10def9da7a84e6bfef0c107661dd53ec796ae2"
+          "textHash": "sha256:a3362823bf4c6c9dd622e589ca10def9da7a84e6bfef0c107661dd53ec796ae2",
+          "cues": [
+            {
+              "blockId": "b007",
+              "startMs": 447,
+              "endMs": 7712
+            },
+            {
+              "blockId": "b008",
+              "startMs": 8187,
+              "endMs": 15412
+            },
+            {
+              "blockId": "b009",
+              "startMs": 16167,
+              "endMs": 32672
+            },
+            {
+              "blockId": "b010",
+              "startMs": 33317,
+              "endMs": 34432
+            }
+          ]
         },
         "intermediate": {
           "src": "../audio/ch-001-p004-intermediate.mp3",
           "voice": "en-GB-Chirp3-HD-Gacrux",
           "provider": "google-cloud-tts",
-          "textHash": "sha256:0f898f5eb644b16257b35a3e3c944856a3fe6b69117bd61b9411d1075b724233"
+          "textHash": "sha256:0f898f5eb644b16257b35a3e3c944856a3fe6b69117bd61b9411d1075b724233",
+          "cues": [
+            {
+              "blockId": "b007",
+              "startMs": 220,
+              "endMs": 8832
+            },
+            {
+              "blockId": "b008",
+              "startMs": 9357,
+              "endMs": 16452
+            },
+            {
+              "blockId": "b009",
+              "startMs": 17307,
+              "endMs": 36012
+            },
+            {
+              "blockId": "b010",
+              "startMs": 36737,
+              "endMs": 37892
+            }
+          ]
         },
         "literal": {
           "src": "../audio/ch-001-p004-literal.mp3",
           "voice": "en-GB-Chirp3-HD-Gacrux",
           "provider": "google-cloud-tts",
-          "textHash": "sha256:6c8239f52d1e2e71c0a1ee8e09d3bc01af8da02f7f5893d80b00b64c7fe6cf8b"
+          "textHash": "sha256:6c8239f52d1e2e71c0a1ee8e09d3bc01af8da02f7f5893d80b00b64c7fe6cf8b",
+          "cues": [
+            {
+              "blockId": "b007",
+              "startMs": 457,
+              "endMs": 9592
+            },
+            {
+              "blockId": "b008",
+              "startMs": 10257,
+              "endMs": 18352
+            },
+            {
+              "blockId": "b009",
+              "startMs": 19217,
+              "endMs": 36472
+            },
+            {
+              "blockId": "b010",
+              "startMs": 36472,
+              "endMs": 37592
+            }
+          ]
         }
       },
       "blocks": [
@@ -2802,19 +2978,70 @@
           "src": "../audio/ch-001-p005-simple.mp3",
           "voice": "en-GB-Chirp3-HD-Gacrux",
           "provider": "google-cloud-tts",
-          "textHash": "sha256:2ebfd33c8ef45b866f113988b0c1c27180420f357a4175a40ac0770a334af78b"
+          "textHash": "sha256:2ebfd33c8ef45b866f113988b0c1c27180420f357a4175a40ac0770a334af78b",
+          "cues": [
+            {
+              "blockId": "b011",
+              "startMs": 287,
+              "endMs": 8252
+            },
+            {
+              "blockId": "b012",
+              "startMs": 8837,
+              "endMs": 10552
+            },
+            {
+              "blockId": "b013",
+              "startMs": 11307,
+              "endMs": 35012
+            }
+          ]
         },
         "intermediate": {
           "src": "../audio/ch-001-p005-intermediate.mp3",
           "voice": "en-GB-Chirp3-HD-Gacrux",
           "provider": "google-cloud-tts",
-          "textHash": "sha256:ba7f5fe8c6b261c63a750c7e05e4cec21cbfe501e36f26fb412587b650e1bcb5"
+          "textHash": "sha256:ba7f5fe8c6b261c63a750c7e05e4cec21cbfe501e36f26fb412587b650e1bcb5",
+          "cues": [
+            {
+              "blockId": "b011",
+              "startMs": 497,
+              "endMs": 9532
+            },
+            {
+              "blockId": "b012",
+              "startMs": 10097,
+              "endMs": 11572
+            },
+            {
+              "blockId": "b013",
+              "startMs": 12337,
+              "endMs": 39096
+            }
+          ]
         },
         "literal": {
           "src": "../audio/ch-001-p005-literal.mp3",
           "voice": "en-GB-Chirp3-HD-Gacrux",
           "provider": "google-cloud-tts",
-          "textHash": "sha256:178b878cce9abfae149a72820bdf4491d3efd54ca9ee0e599c4f1f1bf3727eec"
+          "textHash": "sha256:178b878cce9abfae149a72820bdf4491d3efd54ca9ee0e599c4f1f1bf3727eec",
+          "cues": [
+            {
+              "blockId": "b011",
+              "startMs": 447,
+              "endMs": 8772
+            },
+            {
+              "blockId": "b012",
+              "startMs": 9317,
+              "endMs": 10672
+            },
+            {
+              "blockId": "b013",
+              "startMs": 11317,
+              "endMs": 38472
+            }
+          ]
         }
       },
       "blocks": [
@@ -3513,19 +3740,55 @@
           "src": "../audio/ch-001-p006-simple.mp3",
           "voice": "en-GB-Chirp3-HD-Gacrux",
           "provider": "google-cloud-tts",
-          "textHash": "sha256:3a305154168bb47feaec91b6b30fe375937be0fee06c569c2046e73f297aaa80"
+          "textHash": "sha256:3a305154168bb47feaec91b6b30fe375937be0fee06c569c2046e73f297aaa80",
+          "cues": [
+            {
+              "blockId": "b014",
+              "startMs": 327,
+              "endMs": 10252
+            },
+            {
+              "blockId": "b015",
+              "startMs": 10757,
+              "endMs": 33132
+            }
+          ]
         },
         "intermediate": {
           "src": "../audio/ch-001-p006-intermediate.mp3",
           "voice": "en-GB-Chirp3-HD-Gacrux",
           "provider": "google-cloud-tts",
-          "textHash": "sha256:a2e96e18170999f971827b7dca5d5eba1c65bf8f32f51d5f8d018881d3b9e4af"
+          "textHash": "sha256:a2e96e18170999f971827b7dca5d5eba1c65bf8f32f51d5f8d018881d3b9e4af",
+          "cues": [
+            {
+              "blockId": "b014",
+              "startMs": 577,
+              "endMs": 10732
+            },
+            {
+              "blockId": "b015",
+              "startMs": 11357,
+              "endMs": 35192
+            }
+          ]
         },
         "literal": {
           "src": "../audio/ch-001-p006-literal.mp3",
           "voice": "en-GB-Chirp3-HD-Gacrux",
           "provider": "google-cloud-tts",
-          "textHash": "sha256:15abd5af5a85eefd1be1aa931124549e25f6d5c2a913dd000f5c4e64fa10adb1"
+          "textHash": "sha256:15abd5af5a85eefd1be1aa931124549e25f6d5c2a913dd000f5c4e64fa10adb1",
+          "cues": [
+            {
+              "blockId": "b014",
+              "startMs": 267,
+              "endMs": 11372
+            },
+            {
+              "blockId": "b015",
+              "startMs": 11917,
+              "endMs": 37968
+            }
+          ]
         }
       },
       "blocks": [
@@ -4162,19 +4425,85 @@
           "src": "../audio/ch-001-p007-simple.mp3",
           "voice": "en-GB-Chirp3-HD-Gacrux",
           "provider": "google-cloud-tts",
-          "textHash": "sha256:3f1fd3ec1edbea6529f7533c7d2f429ff07036c6c92758e05cdf8f050e98fc3b"
+          "textHash": "sha256:3f1fd3ec1edbea6529f7533c7d2f429ff07036c6c92758e05cdf8f050e98fc3b",
+          "cues": [
+            {
+              "blockId": "b016",
+              "startMs": 377,
+              "endMs": 12672
+            },
+            {
+              "blockId": "b017",
+              "startMs": 13297,
+              "endMs": 21752
+            },
+            {
+              "blockId": "b018",
+              "startMs": 22417,
+              "endMs": 25452
+            },
+            {
+              "blockId": "b019",
+              "startMs": 26177,
+              "endMs": 46752
+            }
+          ]
         },
         "intermediate": {
           "src": "../audio/ch-001-p007-intermediate.mp3",
           "voice": "en-GB-Chirp3-HD-Gacrux",
           "provider": "google-cloud-tts",
-          "textHash": "sha256:1114580b94d533ca90815200b59d0906e125c725f9bfc114bd006b77e833bf85"
+          "textHash": "sha256:1114580b94d533ca90815200b59d0906e125c725f9bfc114bd006b77e833bf85",
+          "cues": [
+            {
+              "blockId": "b016",
+              "startMs": 907,
+              "endMs": 13452
+            },
+            {
+              "blockId": "b017",
+              "startMs": 14387,
+              "endMs": 23132
+            },
+            {
+              "blockId": "b018",
+              "startMs": 23977,
+              "endMs": 27032
+            },
+            {
+              "blockId": "b019",
+              "startMs": 27907,
+              "endMs": 49492
+            }
+          ]
         },
         "literal": {
           "src": "../audio/ch-001-p007-literal.mp3",
           "voice": "en-GB-Chirp3-HD-Gacrux",
           "provider": "google-cloud-tts",
-          "textHash": "sha256:9b3807b9d52697c7e33f2cf0f6cca2f3e2cabbea4f03d1d2e97780bdcf375808"
+          "textHash": "sha256:9b3807b9d52697c7e33f2cf0f6cca2f3e2cabbea4f03d1d2e97780bdcf375808",
+          "cues": [
+            {
+              "blockId": "b016",
+              "startMs": 417,
+              "endMs": 14492
+            },
+            {
+              "blockId": "b017",
+              "startMs": 15337,
+              "endMs": 27092
+            },
+            {
+              "blockId": "b018",
+              "startMs": 27757,
+              "endMs": 30892
+            },
+            {
+              "blockId": "b019",
+              "startMs": 31507,
+              "endMs": 54012
+            }
+          ]
         }
       },
       "blocks": [
@@ -5075,19 +5404,85 @@
           "src": "../audio/ch-001-p008-simple.mp3",
           "voice": "en-GB-Chirp3-HD-Gacrux",
           "provider": "google-cloud-tts",
-          "textHash": "sha256:8a9afeeaa19c7ba0f912ee03717c809b4e687bafca13cfc75ce819aa39248e2d"
+          "textHash": "sha256:8a9afeeaa19c7ba0f912ee03717c809b4e687bafca13cfc75ce819aa39248e2d",
+          "cues": [
+            {
+              "blockId": "b020",
+              "startMs": 597,
+              "endMs": 18512
+            },
+            {
+              "blockId": "b021",
+              "startMs": 19317,
+              "endMs": 24732
+            },
+            {
+              "blockId": "b022",
+              "startMs": 25527,
+              "endMs": 36232
+            },
+            {
+              "blockId": "b023",
+              "startMs": 36757,
+              "endMs": 37372
+            }
+          ]
         },
         "intermediate": {
           "src": "../audio/ch-001-p008-intermediate.mp3",
           "voice": "en-GB-Chirp3-HD-Gacrux",
           "provider": "google-cloud-tts",
-          "textHash": "sha256:1988efdb2a21e5bd7c99fd2956ae2c91a0d2ef6bede1323df8f296e046d50a27"
+          "textHash": "sha256:1988efdb2a21e5bd7c99fd2956ae2c91a0d2ef6bede1323df8f296e046d50a27",
+          "cues": [
+            {
+              "blockId": "b020",
+              "startMs": 40,
+              "endMs": 15932
+            },
+            {
+              "blockId": "b021",
+              "startMs": 16427,
+              "endMs": 22512
+            },
+            {
+              "blockId": "b022",
+              "startMs": 23307,
+              "endMs": 33252
+            },
+            {
+              "blockId": "b023",
+              "startMs": 33867,
+              "endMs": 34512
+            }
+          ]
         },
         "literal": {
           "src": "../audio/ch-001-p008-literal.mp3",
           "voice": "en-GB-Chirp3-HD-Gacrux",
           "provider": "google-cloud-tts",
-          "textHash": "sha256:8e8251a1445faf5baa174748d1426b84e3717e1c165b2aaf6c189e4f3da7f40c"
+          "textHash": "sha256:8e8251a1445faf5baa174748d1426b84e3717e1c165b2aaf6c189e4f3da7f40c",
+          "cues": [
+            {
+              "blockId": "b020",
+              "startMs": 257,
+              "endMs": 16992
+            },
+            {
+              "blockId": "b021",
+              "startMs": 17677,
+              "endMs": 23872
+            },
+            {
+              "blockId": "b022",
+              "startMs": 24457,
+              "endMs": 34252
+            },
+            {
+              "blockId": "b023",
+              "startMs": 34977,
+              "endMs": 35532
+            }
+          ]
         }
       },
       "blocks": [
@@ -5817,19 +6212,70 @@
           "src": "../audio/ch-001-p009-simple.mp3",
           "voice": "en-GB-Chirp3-HD-Gacrux",
           "provider": "google-cloud-tts",
-          "textHash": "sha256:640e1328f2d86216f69f481779d5ff9e3bae3f893483059b47720ba645272916"
+          "textHash": "sha256:640e1328f2d86216f69f481779d5ff9e3bae3f893483059b47720ba645272916",
+          "cues": [
+            {
+              "blockId": "b024",
+              "startMs": 607,
+              "endMs": 12092
+            },
+            {
+              "blockId": "b025",
+              "startMs": 12847,
+              "endMs": 30772
+            },
+            {
+              "blockId": "b026",
+              "startMs": 31277,
+              "endMs": 35132
+            }
+          ]
         },
         "intermediate": {
           "src": "../audio/ch-001-p009-intermediate.mp3",
           "voice": "en-GB-Chirp3-HD-Gacrux",
           "provider": "google-cloud-tts",
-          "textHash": "sha256:0ff81dac79d934640c753a1304441b80fbc61106823ad517d8bd9cf9a0103cde"
+          "textHash": "sha256:0ff81dac79d934640c753a1304441b80fbc61106823ad517d8bd9cf9a0103cde",
+          "cues": [
+            {
+              "blockId": "b024",
+              "startMs": 477,
+              "endMs": 11632
+            },
+            {
+              "blockId": "b025",
+              "startMs": 12217,
+              "endMs": 30432
+            },
+            {
+              "blockId": "b026",
+              "startMs": 31217,
+              "endMs": 34368
+            }
+          ]
         },
         "literal": {
           "src": "../audio/ch-001-p009-literal.mp3",
           "voice": "en-GB-Chirp3-HD-Gacrux",
           "provider": "google-cloud-tts",
-          "textHash": "sha256:1d4b9ce8796d7b36c647c98dd3e56d1b6ff0991a56d7af41104fd393933599b5"
+          "textHash": "sha256:1d4b9ce8796d7b36c647c98dd3e56d1b6ff0991a56d7af41104fd393933599b5",
+          "cues": [
+            {
+              "blockId": "b024",
+              "startMs": 597,
+              "endMs": 12012
+            },
+            {
+              "blockId": "b025",
+              "startMs": 12807,
+              "endMs": 29532
+            },
+            {
+              "blockId": "b026",
+              "startMs": 30247,
+              "endMs": 33612
+            }
+          ]
         }
       },
       "blocks": [

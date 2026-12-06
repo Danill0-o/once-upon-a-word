@@ -267,6 +267,9 @@
           "type": "string",
           "pattern": "\\S"
         },
+        "preview": {
+          "type": "boolean"
+        },
         "placement": {
           "enum": [
             "before",
