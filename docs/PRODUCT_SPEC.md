@@ -97,9 +97,11 @@ Implementar três camadas de ajuda, todas opcionais. O leitor nunca obriga a ati
 
 ### 7.1 MVP — Web Speech API
 
-Criar módulo `speech.js` encapsulando `window.speechSynthesis`, `SpeechSynthesisUtterance`, lista de vozes e eventos. Permitir ouvir palavra, seleção, frase e página, mesmo sem MP3. Dividir narração por frases/blocos; não enviar capítulo inteiro em um utterance. Cancelar a reprodução anterior antes de pronunciar novo trecho. Expor play/pause/stop, rate (ex.: 0.75, 0.9, 1.0, 1.15), seleção de voz e fallback. Preferir voz inglesa `en-AU` se disponível e agradável, seguida de `en-GB`/`en-US`, mas deixar escolha da leitora. Nunca depender de uma voz por nome que pode não existir. `getVoices()` pode retornar lista vazia inicialmente: ouvir `voiceschanged` e tentar novamente. Se offline, usar voz com `localService` quando disponível; a existência de voz local não garante que todo aparelho tenha o pacote instalado.
+O módulo `speech.mjs` encapsula `window.speechSynthesis`, `SpeechSynthesisUtterance` e os eventos de reprodução. Permite ouvir palavra, seleção, frase e página, mesmo sem MP3. Divide a narração por frases e cancela a reprodução anterior ao iniciar outro trecho. Expõe reprodução, pausa, parada e velocidade. Em cada reprodução com a voz do dispositivo, consulta as vozes disponíveis e escolhe automaticamente uma voz inglesa, com prioridade para `en-AU`, `en-GB` e `en-US`. Quando offline, prioriza vozes locais disponíveis. A narração pré-gravada usa a voz do próprio MP3.
 
 A reprodução deve começar por gesto explícito do usuário. Safari/iOS e Android podem restringir autoplay, áudio em segundo plano, pausa/retomada, eventos `boundary` e TTS offline. Usar eventos end/error, evitar promessas de sincronização palavra por palavra. Se indisponível, mostrar mensagem simples e manter tradução/leitura funcionais. Testar no aparelho real antes de prometer comportamento.
+
+A tela dedicada de audiolivro reutiliza o mesmo player, o nível atual e as faixas do capítulo. A reprodução iniciada pela leitora continua automaticamente dentro do capítulo. O temporizador de 15, 30, 45 ou 60 minutos pausa a narração e salva a posição do MP3. A retomada começa pausada e o prazo vale durante a sessão na tela de audiolivro. A leitura mantém sua própria preferência de avanço automático.
 
 ### 7.2 Narração de qualidade — arquivos gerados previamente
 
@@ -289,7 +291,7 @@ O fluxo não exige geração de áudio automática no app. O custo recorrente pr
 
 ## 11. Progresso e preferências
 
-Persistir apenas dados necessários: `bookId/chapterId/pageId/blockId`, nível, posição aproximada/scroll, áudio position opcional, tema, tamanho de fonte, modo tradução e voz/rate. Atualizar ao navegar e com debounce ao rolar. Restaurar por IDs e fallback para página/bloco existentes se conteúdo mudou; nunca travar se LocalStorage for bloqueado/corrompido. Sem login ou sincronização entre dispositivos na v1; avisar discretamente que limpar dados pode apagar progresso. “Continuar leitura” é conveniência, não avaliação. Opcionalmente exportar/importar progresso em JSON posteriormente, sem confundir com conteúdo da biblioteca. Não coletar palavras consultadas, tempo de estudo ou estatísticas.
+Persistir apenas dados necessários: `bookId/chapterId/pageId/blockId`, nível, posição aproximada/scroll, posição de áudio opcional, tema, tamanho de fonte, modo tradução e velocidade. Atualizar ao navegar e com debounce ao rolar. Restaurar por IDs e fallback para página/bloco existentes se conteúdo mudou; nunca travar se LocalStorage for bloqueado/corrompido. Sem login ou sincronização entre dispositivos na v1; avisar discretamente que limpar dados pode apagar progresso. “Continuar leitura” é conveniência, não avaliação. Opcionalmente exportar/importar progresso em JSON posteriormente, sem confundir com conteúdo da biblioteca. Não coletar palavras consultadas, tempo de estudo ou estatísticas.
 
 ## 12. PWA e modo offline
 
@@ -328,10 +330,10 @@ CLI dry-run + um provedor real (preferir Piper ou Azure), pipeline de áudio com
 - Abertura no celular 360–430 px e desktop sem overflow horizontal; contraste e áreas de toque adequados; zoom/seleção nativa funcionam; player não encobre conteúdo. Testar Android Chrome e iPhone Safari/standalone no aparelho real. Playwright em Chromium/WebKit é útil, mas não substitui aparelhos, especialmente TTS.
 - Abrir catálogo, ler página, alternar os 3 níveis e manter bloco correspondente. Tradução do nível atual correta; original PT distinto. Sem mudança de capítulo ao abrir painel; alterar tema e fonte sem perder posição.
 - Tocar `every time` ou palavra anotada e receber significado contextual. Testar mesma palavra repetida com sentidos distintos, phrasal verbs, apóstrofo, pontuação, seleção parcial, múltiplas frases e palavra sem entrada. Seleção arbitrária sem anotação exibe tradução de frase rotulada; não inventa tradução. Com teclado, acesso aos controles de ajuda de frase e áudio.
-- Pronunciar texto selecionado em inglês, trocar voz, cancelar anterior, tratar ausência de TTS, não iniciar áudio sem gesto. Se MP3 disponível, reproduzir arquivo correto ao nível; se não, usar fallback. Testar pausa, mudança de página, mudança de nível e conflito entre TTS/MP3, falha de rede/arquivo e cache obsoleto.
+- Pronunciar texto selecionado em inglês com a voz disponível, cancelar a reprodução anterior e tratar a ausência de síntese. Iniciar áudio por gesto da leitora. Reproduzir o MP3 correspondente ao nível quando disponível, com síntese do dispositivo como fallback. Testar pausa, mudança de página, mudança de nível, alternância entre síntese e MP3, falha de rede ou arquivo e cache obsoleto.
 - Recarregar e reabrir PWA: progresso/tema/nível preservados. Se página removida, fallback seguro. Catálogo atualizado detecta novo capítulo sem apagar leitura. Sem rede após download: texto/imagens disponíveis; áudio somente se baixado e suportado. Sem rede em conteúdo novo: estado amigável. Storage indisponível: leitura continua.
 - Adicionar capítulo JSON + entrada de catálogo sem alterar JS/CSS; validação detecta referências/âncoras quebradas. Sem imagens/áudio: capítulo funciona. Sem secrets no bundle ou histórico de commits criados. Deploy sob subpath funciona (assets, navegação, service worker, manifest).
-- Não há login, metas, pontos, revisão espaçada, lições, notificações de estudo ou métricas comportamentais. A aplicação não envia seleção/obra para APIs de tradução nem sintetiza em nuvem por conta própria; eventual voz do dispositivo pode utilizar serviço remoto do sistema, informar no seletor quando possível.
+- Não há login, metas, pontos, revisão espaçada, lições, notificações de estudo ou métricas comportamentais. A aplicação não envia seleção ou obra para APIs de tradução nem sintetiza em nuvem por conta própria. A voz do dispositivo pode utilizar um serviço remoto do sistema.
 
 ## 16. Instrução final ao agente
 

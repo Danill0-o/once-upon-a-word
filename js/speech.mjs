@@ -26,7 +26,7 @@ function rankEnglishVoices(voices, preferLocal) {
  * Encapsulate Web Speech API synthesis with sequential sentence playback,
  * voice ranking, rate control, and safe cancellation.
  */
-export function createSpeechController({ onStateChange, onVoicesChange, onError } = {}) {
+export function createSpeechController({ onStateChange, onError } = {}) {
   const speech = globalThis.speechSynthesis;
   const Utterance = globalThis.SpeechSynthesisUtterance;
   const supported = Boolean(speech && Utterance);
@@ -38,23 +38,6 @@ export function createSpeechController({ onStateChange, onVoicesChange, onError 
     playing = nextPlaying;
     paused = nextPaused;
     onStateChange?.({ playing, paused });
-  }
-
-  function getVoices() {
-    if (!supported) return [];
-    const preferLocal = globalThis.navigator?.onLine === false;
-    return rankEnglishVoices(speech.getVoices() || [], preferLocal).map(v => ({
-      voiceURI: v.voiceURI,
-      name: v.name,
-      lang: v.lang,
-      localService: Boolean(v.localService)
-    }));
-  }
-
-  if (supported && typeof speech.addEventListener === 'function') {
-    speech.addEventListener('voiceschanged', () => {
-      onVoicesChange?.(getVoices());
-    });
   }
 
   function stop() {
@@ -81,7 +64,7 @@ export function createSpeechController({ onStateChange, onVoicesChange, onError 
     } catch {}
   }
 
-  function speak(parts, { voiceURI = '', rate = 1, onComplete } = {}) {
+  function speak(parts, { rate = 1, onComplete } = {}) {
     stop();
     if (!supported || !Array.isArray(parts) || !parts.length) return false;
     const cleanParts = parts.map(p => String(p ?? '').trim()).filter(Boolean);
@@ -90,7 +73,7 @@ export function createSpeechController({ onStateChange, onVoicesChange, onError 
     const session = sessionId;
     const allVoices = speech.getVoices() || [];
     const ranked = rankEnglishVoices(allVoices, globalThis.navigator?.onLine === false);
-    const chosen = (voiceURI && allVoices.find(v => v.voiceURI === voiceURI)) || ranked[0] || null;
+    const chosen = ranked[0] || null;
     const safeRate = Number.isFinite(Number(rate)) ? Math.min(2, Math.max(0.5, Number(rate))) : 1;
 
     emitState(true, false);
@@ -133,7 +116,6 @@ export function createSpeechController({ onStateChange, onVoicesChange, onError 
 
   return {
     supported,
-    getVoices,
     speak,
     pause,
     resume,

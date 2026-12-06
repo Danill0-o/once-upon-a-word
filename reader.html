@@ -23,7 +23,7 @@
           <span id="header-title-text" lang="en">Once Upon a Word</span>
         </div>
         <div class="app-bar-actions">
-          <span id="header-page-pill" class="page-pill" hidden></span>
+          <select id="header-page-pill" class="page-pill page-pill-select" aria-label="Escolher página do capítulo" hidden></select>
           <button id="toggle-settings" type="button" class="icon-pill-btn" aria-label="Ajustes de leitura" aria-expanded="false" aria-controls="settings-panel" hidden>Aa</button>
         </div>
       </div>
@@ -49,6 +49,7 @@
               <path d="M80 3l1.9 5.1L87 10l-5.1 1.9L80 17l-1.9-5.1L73 10l5.1-1.9L80 3Z" fill="currentColor" fill-opacity=".8"/>
             </svg>
           </div>
+          <a class="favorites-link" href="#/favorites">Favoritos</a>
         </div>
 
         <section id="resume-card" class="resume-card" hidden>
@@ -72,14 +73,48 @@
           </svg>
         </div>
         <h2>Sumário</h2>
+        <a class="favorites-link" href="#/favorites">Favoritos</a>
         <ol id="chapter-list" class="chapter-list"></ol>
+      </section>
+
+      <section id="view-favorites" aria-labelledby="favorites-heading" hidden>
+        <h1 id="favorites-heading" tabindex="-1">Favoritos</h1>
+        <p id="favorites-status" class="favorite-feedback" role="status"></p>
+        <ul id="favorites-list" class="favorites-list"></ul>
+      </section>
+
+      <section id="view-audiobook" class="audiobook" aria-labelledby="audiobook-heading" hidden>
+        <header class="section-intro">
+          <p id="audiobook-book" class="eyebrow"></p>
+          <h1 id="audiobook-heading" tabindex="-1">Audiolivro</h1>
+          <p id="audiobook-chapter"></p>
+          <p id="audiobook-page" class="audiobook-page" role="status"></p>
+        </header>
+        <div id="audiobook-player"></div>
+        <nav class="page-nav audiobook-nav" aria-label="Páginas da narração">
+          <button id="audiobook-prev" type="button">← Página anterior</button>
+          <button id="audiobook-next" type="button">Próxima página →</button>
+          <a id="audiobook-next-chapter" class="favorites-link" hidden>Próximo capítulo</a>
+        </nav>
+        <div class="audiobook-timer">
+          <label for="sleep-timer">Pausar após</label>
+          <select id="sleep-timer" aria-describedby="sleep-timer-status">
+            <option value="0">Desativado</option>
+            <option value="15">15 minutos</option>
+            <option value="30">30 minutos</option>
+            <option value="45">45 minutos</option>
+            <option value="60">60 minutos</option>
+          </select>
+          <p id="sleep-timer-status" role="status"></p>
+        </div>
+        <a id="audiobook-read" class="favorites-link">Voltar à leitura</a>
       </section>
 
       <section id="view-reader" aria-label="Leitura" hidden>
         <div class="immersive-toolbar">
           <button id="exit-immersive" type="button">Mostrar controles</button>
         </div>
-        <section id="settings-panel" class="settings-panel" aria-label="Preferências de leitura" hidden>
+        <section id="settings-panel" class="settings-panel" aria-label="Preferências de leitura" tabindex="-1" hidden>
           <div class="setting-row">
             <span class="setting-label">Tema</span>
             <div class="segmented" role="group" aria-label="Tema visual">
@@ -107,7 +142,6 @@
           </div>
 
           <div class="setting-row setting-row--stack">
-            <label>Voz do dispositivo <select id="voice-select"></select></label>
             <label>Velocidade
               <select id="rate-select">
                 <option value="0.75">0,75×</option>
@@ -150,6 +184,12 @@
               <span id="toggle-translation-label">Mostrar tradução</span>
             </button>
             <button id="enter-immersive" type="button">Modo imersivo</button>
+            <a id="open-audiobook" class="favorites-link">Audiolivro</a>
+            <div class="reading-favorites">
+              <button id="favorite-page" type="button" aria-pressed="false">Favoritar página</button>
+              <a class="favorites-link" href="#/favorites">Ver favoritos</a>
+            </div>
+            <p id="favorite-feedback" class="favorite-feedback" role="status"></p>
             <p class="reading-hint">Toque nas palavras sublinhadas para ouvir a pronúncia e ver o sentido.</p>
           </div>
         </div>
@@ -168,7 +208,7 @@
 
         <nav class="page-nav" aria-label="Páginas">
           <button id="prev" type="button">← Anterior</button>
-          <span id="position" class="page-counter"></span>
+          <select id="page-select" class="page-select" aria-label="Escolher página"></select>
           <button id="next" type="button">Próxima →</button>
         </nav>
 

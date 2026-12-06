@@ -10,6 +10,7 @@ import {
   segmentSentence
 } from './glossary.mjs';
 import { createSpeechController } from './speech.mjs';
+import { createSleepTimer } from './sleep-timer.mjs';
 import { createStore, resolveSavedPosition } from './storage.mjs';
 
 const el = id => document.getElementById(id);
@@ -33,6 +34,9 @@ let selectionTimer = null;
 let scrollTimer = null;
 let openPtBlocks = new Set();
 let openOriginalBlocks = new Set();
+let monogramCounter = 0;
+let pageTurnAnimation = null;
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 const immersive = createImmersiveMode({
   root: document.body,
@@ -50,7 +54,6 @@ const layout = observeReaderLayout({
 
 const speech = createSpeechController({
   onStateChange: state => player?.updateSpeechControls(state),
-  onVoicesChange: () => populateVoiceSelect(),
   onError: message => player?.setStatusMessage(message)
 });
 
@@ -76,11 +79,13 @@ const player = createAudioPlayer({
     statusEl: el('audio-status')
   },
   onPageEnd: page => {
-    if (!prefs.autoAdvance || el('view-reader').hidden || currentChapter?.pages[pageIndex] !== page) return;
-    const route = `#/read/${currentBook.data.id}/${currentChapter.id}/${page.id}`;
-    if (location.hash === route) movePage(1, { autoPlay: () => prefs.autoAdvance });
+    if (currentChapter?.pages[pageIndex] !== page || !mayContinueAudio()) return;
+    if (location.hash === pageRoute(isAudiobook() ? 'listen' : 'read', page)) {
+      movePage(1, { autoPlay: mayContinueAudio });
+    }
   },
   onCueChange: blockId => {
+    if (el('view-reader').hidden) return;
     for (const section of el('passage').querySelectorAll('.reading-block')) {
       const isMatch = Boolean(blockId) && section.dataset.blockId === blockId;
       section.classList.toggle('is-cue-active', isMatch);
@@ -90,6 +95,25 @@ const player = createAudioPlayer({
     }
   }
 });
+
+const sleepTimer = createSleepTimer(() => {
+  player.pausePlayback();
+  el('sleep-timer').value = '0';
+  el('sleep-timer-status').textContent = 'Tempo encerrado. Narração pausada.';
+});
+
+function isAudiobook() {
+  return !el('view-audiobook').hidden;
+}
+
+function mayContinueAudio() {
+  if (isAudiobook()) return !sleepTimer.check();
+  return !el('view-reader').hidden && prefs.autoAdvance;
+}
+
+function pageRoute(mode, page) {
+  return `#/${mode}/${currentBook.data.id}/${currentChapter.id}/${page.id}`;
+}
 
 async function fetchJson(url) {
   const response = await fetch(url, { cache: 'no-cache' });
@@ -127,25 +151,17 @@ function applyPreferences() {
   el('storage-notice').hidden = store.available;
 }
 
-function populateVoiceSelect() {
-  const select = el('voice-select');
-  const voices = speech.getVoices();
-  select.replaceChildren();
-  if (!speech.supported) {
-    select.add(new Option('Indisponível neste aparelho', ''));
-    select.disabled = true;
-    return;
-  }
-  select.disabled = false;
-  select.add(new Option('Automática (inglês)', ''));
-  for (const v of voices) {
-    const suffix = v.localService ? ' · local' : '';
-    select.add(new Option(`${v.name} (${v.lang})${suffix}`, v.voiceURI));
-  }
-  if (prefs.voiceURI && voices.some(v => v.voiceURI === prefs.voiceURI)) {
-    select.value = prefs.voiceURI;
+function setSettingsOpen(open, { focus = true } = {}) {
+  const panel = el('settings-panel');
+  const button = el('toggle-settings');
+  panel.hidden = !open;
+  button.setAttribute('aria-expanded', String(open));
+  if (!focus) return;
+  if (open) {
+    panel.focus({ preventScroll: true });
+    panel.scrollIntoView({ block: 'start', behavior: 'instant' });
   } else {
-    select.value = '';
+    button.focus({ preventScroll: true });
   }
 }
 
@@ -155,14 +171,14 @@ function updateTopBar(viewId) {
   const pagePill = el('header-page-pill');
   const settingsBtn = el('toggle-settings');
 
-  if (viewId === 'view-reader' && currentBook && currentChapter) {
+  if ((viewId === 'view-reader' || viewId === 'view-audiobook') && currentBook && currentChapter) {
     backLink.href = `#/book/${currentBook.data.id}`;
     backLink.textContent = '← Sumário';
     titleText.textContent = currentChapter.title;
     titleText.removeAttribute('lang');
     pagePill.hidden = false;
-    settingsBtn.hidden = false;
-  } else if (viewId === 'view-book') {
+    settingsBtn.hidden = viewId !== 'view-reader';
+  } else if (viewId === 'view-book' || viewId === 'view-favorites') {
     backLink.href = '#/';
     backLink.textContent = '← Biblioteca';
     titleText.textContent = 'Once Upon a Word';
@@ -180,16 +196,26 @@ function updateTopBar(viewId) {
 }
 
 function showView(viewId) {
-  for (const id of ['view-library', 'view-book', 'view-reader']) {
+  const listening = viewId === 'view-audiobook';
+  if (isAudiobook() && !listening) {
+    sleepTimer.clear();
+    el('sleep-timer').value = '0';
+    el('sleep-timer-status').textContent = '';
+  }
+  const dock = el('audio-bar');
+  const slot = el('audiobook-player');
+  if (listening && dock.parentElement !== slot) slot.append(dock);
+  else if (!listening && dock.parentElement === slot) el('help-panel').before(dock);
+  for (const id of ['view-library', 'view-book', 'view-favorites', 'view-reader', 'view-audiobook']) {
     el(id).hidden = id !== viewId;
   }
-  el('audio-bar').hidden = viewId !== 'view-reader';
+  dock.hidden = !listening && viewId !== 'view-reader';
+  document.title = `${listening ? 'Audiolivro' : 'Leitura'} · Once Upon a Word`;
   updateTopBar(viewId);
   if (viewId !== 'view-reader') {
     immersive.setActive(false, { preservePosition: false, focus: false });
-    el('settings-panel').hidden = true;
-    el('toggle-settings').setAttribute('aria-expanded', 'false');
-    player.stopAll();
+    setSettingsOpen(false, { focus: false });
+    if (!listening) player.stopAll();
     closeHelp();
     clearSelectionState();
   }
@@ -290,6 +316,8 @@ function renderSentenceNode(sentence, glossary, level, blockId) {
 
 function drawPassage() {
   const passage = el('passage');
+  pageTurnAnimation?.cancel();
+  pageTurnAnimation = null;
   passage.replaceChildren();
   const page = currentChapter.pages[pageIndex];
   const level = prefs.level;
@@ -601,12 +629,20 @@ function saveCurrentProgress(blockIdOverride) {
   if (!currentBook || !currentChapter) return;
   const page = currentChapter.pages[pageIndex];
   if (!page) return;
-  const blockId = blockIdOverride || getTopVisibleBlock()?.dataset.blockId || page.blocks[0]?.id || '';
+  if (el('view-reader').hidden && !isAudiobook()) return;
+  let blockId = blockIdOverride;
+  if (isAudiobook()) {
+    const saved = store.getBookProgress(currentBook.data.id);
+    if (saved?.chapterId === currentChapter.id && saved.pageId === page.id) blockId = saved.blockId;
+  } else {
+    blockId ||= getTopVisibleBlock()?.dataset.blockId;
+  }
   store.saveProgress({
     bookId: currentBook.data.id,
     chapterId: currentChapter.id,
     pageId: page.id,
-    blockId,
+    pageNumber: pageIndex + 1,
+    blockId: blockId || page.blocks[0]?.id || '',
     level: prefs.level
   });
 }
@@ -637,38 +673,77 @@ function updateChapterEnd() {
   }
 }
 
-function movePage(step, options) {
-  const target = pageIndex + step;
-  if (!currentChapter || target < 0 || target >= currentChapter.pages.length) return;
+function goToPage(target, options) {
+  if (!currentChapter || !Number.isInteger(target) || target < 0 || target >= currentChapter.pages.length || target === pageIndex) {
+    return;
+  }
+  const direction = Math.sign(target - pageIndex);
   pageIndex = target;
-  return showPage(options);
+  return showPage({ ...options, direction });
 }
 
-async function showPage({ preserveBlockId = '', scrollToBlockId = '', syncHash = true, autoPlay } = {}) {
-  closeHelp();
-  clearSelectionState();
-  const page = currentChapter.pages[pageIndex];
-  if (!page) return;
+function movePage(step, options) {
+  return goToPage(pageIndex + step, options);
+}
 
-  if (syncHash) {
-    const targetHash = `#/read/${currentBook.data.id}/${currentChapter.id}/${page.id}`;
-    if (location.hash !== targetHash) {
-      history.replaceState(null, '', targetHash);
-    }
+function currentPageFavorite() {
+  const page = currentChapter?.pages[pageIndex];
+  if (!currentBook || !page || currentBook.data.id !== currentChapter.bookId) return null;
+  const { bookId, id: chapterId } = currentChapter;
+  const pageId = page.id;
+  if (location.hash !== `#/read/${bookId}/${chapterId}/${pageId}`) return null;
+  return { bookId, chapterId, pageId };
+}
+
+function updateFavoritePage() {
+  el('favorite-page').setAttribute('aria-pressed', String(store.isPageFavorite(currentPageFavorite())));
+}
+
+function populatePageSelectors(chapter) {
+  const total = chapter?.pages?.length ?? 0;
+  const headerSelect = el('header-page-pill');
+  const bottomSelect = el('page-select');
+  headerSelect.replaceChildren();
+  bottomSelect.replaceChildren();
+  for (let i = 0; i < total; i++) {
+    headerSelect.add(new Option(`${i + 1} / ${total}`, String(i)));
+    bottomSelect.add(new Option(`Pág. ${i + 1} de ${total}`, String(i)));
   }
+  const single = total <= 1;
+  headerSelect.disabled = single;
+  bottomSelect.disabled = single;
+}
 
+function updateAudiobookPage(page) {
+  const pages = currentChapter.pages.length;
+  el('audiobook-book').textContent = currentBook.data.title;
+  el('audiobook-chapter').textContent = currentChapter.title;
+  el('audiobook-page').textContent = `Página ${pageIndex + 1} de ${pages} · ${offlineLevels[prefs.level]}`;
+  el('audiobook-read').href = pageRoute('read', page);
+  el('audiobook-prev').disabled = pageIndex === 0;
+  el('audiobook-next').disabled = pageIndex === pages - 1;
+  const chapters = currentBook.data.chapters;
+  const nextChapter = chapters[chapters.findIndex(chapter => chapter.id === currentChapter.id) + 1];
+  const nextLink = el('audiobook-next-chapter');
+  nextLink.hidden = pageIndex !== pages - 1 || !nextChapter;
+  if (!nextLink.hidden) nextLink.href = `#/listen/${currentBook.data.id}/${nextChapter.id}`;
+  saveCurrentProgress();
+}
+
+function updateReadingPage(page, focusBlockId, direction) {
   el('chapter-eyebrow').textContent = `CAPÍTULO ${currentChapter.number} · PÁGINA ${pageIndex + 1} DE ${currentChapter.pages.length}`;
   el('chapter-heading').textContent = currentChapter.title;
-  el('header-page-pill').textContent = `${pageIndex + 1} / ${currentChapter.pages.length}`;
-  el('position').textContent = `Página ${pageIndex + 1} de ${currentChapter.pages.length}`;
+  el('open-audiobook').href = pageRoute('listen', page);
+  el('page-select').value = String(pageIndex);
   el('prev').disabled = pageIndex === 0;
   el('next').disabled = pageIndex === currentChapter.pages.length - 1;
+  el('favorite-feedback').textContent = '';
+  updateFavoritePage();
 
   drawPassage();
   updateChapterEnd();
   layout.update();
 
-  const focusBlockId = preserveBlockId || scrollToBlockId;
   if (focusBlockId) {
     const target = el('passage').querySelector(`.reading-block[data-block-id="${CSS.escape(focusBlockId)}"]`);
     if (target) {
@@ -679,6 +754,27 @@ async function showPage({ preserveBlockId = '', scrollToBlockId = '', syncHash =
   }
 
   saveCurrentProgress(focusBlockId);
+  if (direction && !reducedMotion.matches) {
+    pageTurnAnimation = el('passage').animate?.([
+      { opacity: 0.65, transform: `translateX(${direction * 12}px)` },
+      { opacity: 1, transform: 'translateX(0)' }
+    ], { duration: 180, easing: 'ease-out' });
+  }
+}
+
+async function showPage({ preserveBlockId = '', scrollToBlockId = '', syncHash = true, autoPlay, direction = 0 } = {}) {
+  closeHelp();
+  clearSelectionState();
+  const page = currentChapter.pages[pageIndex];
+  if (!page) return;
+  const listening = isAudiobook();
+  if (syncHash) {
+    const targetHash = pageRoute(listening ? 'listen' : 'read', page);
+    if (location.hash !== targetHash) history.replaceState(null, '', targetHash);
+  }
+  el('header-page-pill').value = String(pageIndex);
+  if (listening) updateAudiobookPage(page);
+  else updateReadingPage(page, preserveBlockId || scrollToBlockId, direction);
 
   await player.loadPage({
     chapter: currentChapter,
@@ -686,8 +782,7 @@ async function showPage({ preserveBlockId = '', scrollToBlockId = '', syncHash =
     page,
     level: prefs.level,
     rate: prefs.rate,
-    voiceURI: prefs.voiceURI,
-    followCues: prefs.followCues,
+    followCues: !listening && prefs.followCues,
     autoPlay
   });
 }
@@ -729,24 +824,199 @@ function createBookCoverOrEmblem(book) {
     img.className = 'book-cover';
     img.src = coverUrl.href;
     img.alt = `Capa de ${book.data.title}`;
-    img.onerror = () => img.replaceWith(createMonogram(book.data.title));
+    img.onerror = () => img.replaceWith(createMonogram(book.data));
     return img;
   }
-  return createMonogram(book.data.title);
+  return createMonogram(book.data);
 }
 
-function createMonogram(title) {
+function svgEl(tag, attrs = {}, ...children) {
+  const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [key, value] of Object.entries(attrs)) {
+    if (value !== undefined && value !== null) node.setAttribute(key, String(value));
+  }
+  for (const child of children) {
+    if (child !== undefined && child !== null) node.append(child);
+  }
+  return node;
+}
+
+function createStarSpark(cx, cy, r, fill, opacity = 1) {
+  const inner = (r * 0.28).toFixed(2);
+  const d = [
+    `M ${cx} ${cy - r}`,
+    `L ${cx + Number(inner)} ${cy - Number(inner)}`,
+    `L ${cx + r} ${cy}`,
+    `L ${cx + Number(inner)} ${cy + Number(inner)}`,
+    `L ${cx} ${cy + r}`,
+    `L ${cx - Number(inner)} ${cy + Number(inner)}`,
+    `L ${cx - r} ${cy}`,
+    `L ${cx - Number(inner)} ${cy - Number(inner)}`,
+    'Z'
+  ].join(' ');
+  return svgEl('path', { d, fill, 'fill-opacity': opacity });
+}
+
+function createMonogram(bookData) {
+  const bookId = bookData?.id || '';
+  const initial = (bookData?.title || 'O').trim().charAt(0).toUpperCase();
+  const uid = 'bm-' + (++monogramCounter);
+
   const wrap = document.createElement('div');
   wrap.className = 'book-monogram';
+  if (bookId) wrap.dataset.bookId = bookId;
   wrap.setAttribute('aria-hidden', 'true');
-  const mark = document.createElement('span');
-  mark.className = 'book-monogram-letter';
-  mark.textContent = (title || 'O').trim().charAt(0).toUpperCase();
-  const star = document.createElement('span');
-  star.className = 'book-monogram-star';
-  star.textContent = '✦';
-  wrap.append(star, mark);
+
+  const palette = bookId === 'fanfic'
+    ? ['#4b182c', '#2b1120', '#160b14']
+    : bookId === 'demo'
+      ? ['#22383c', '#16262a', '#0f171a']
+      : ['#342128', '#22161c', '#140d11'];
+
+  const defs = svgEl('defs', {},
+    svgEl('linearGradient', { id: `${uid}-bg`, x1: '0%', y1: '0%', x2: '100%', y2: '100%' },
+      svgEl('stop', { offset: '0%', 'stop-color': palette[0] }),
+      svgEl('stop', { offset: '55%', 'stop-color': palette[1] }),
+      svgEl('stop', { offset: '100%', 'stop-color': palette[2] })
+    ),
+    svgEl('linearGradient', { id: `${uid}-gold`, x1: '0%', y1: '0%', x2: '100%', y2: '100%' },
+      svgEl('stop', { offset: '0%', 'stop-color': '#f5dca4' }),
+      svgEl('stop', { offset: '50%', 'stop-color': '#cfa45e' }),
+      svgEl('stop', { offset: '100%', 'stop-color': '#9b7134' })
+    ),
+    svgEl('linearGradient', { id: `${uid}-spine`, x1: '0%', y1: '0%', x2: '100%', y2: '0%' },
+      svgEl('stop', { offset: '0%', 'stop-color': '#090507', 'stop-opacity': '0.52' }),
+      svgEl('stop', { offset: '70%', 'stop-color': '#ffffff', 'stop-opacity': '0.07' }),
+      svgEl('stop', { offset: '100%', 'stop-color': '#000000', 'stop-opacity': '0' })
+    )
+  );
+
+  const goldStroke = `url(#${uid}-gold)`;
+  const frame = [
+    svgEl('rect', { x: 0, y: 0, width: 120, height: 160, fill: `url(#${uid}-bg)` }),
+    svgEl('rect', { x: 0, y: 0, width: 14, height: 160, fill: `url(#${uid}-spine)` }),
+    svgEl('line', { x1: 14, y1: 0, x2: 14, y2: 160, stroke: '#e2be7f', 'stroke-opacity': 0.45, 'stroke-width': 1 }),
+    svgEl('rect', { x: 19, y: 8, width: 93, height: 144, rx: 4, fill: 'none', stroke: goldStroke, 'stroke-opacity': 0.65, 'stroke-width': 1 }),
+    svgEl('rect', { x: 23, y: 12, width: 85, height: 136, rx: 2, fill: 'none', stroke: '#e2be7f', 'stroke-opacity': 0.3, 'stroke-width': 0.8 }),
+    createStarSpark(26, 16, 2.5, '#f2d394', 0.85),
+    createStarSpark(105, 16, 2.5, '#f2d394', 0.85),
+    createStarSpark(26, 144, 2.5, '#f2d394', 0.85),
+    createStarSpark(105, 144, 2.5, '#f2d394', 0.85)
+  ];
+
+  const art = [];
+  if (bookId === 'fanfic') {
+    art.push(
+      // Pointed Valory Arch framing a starry night & crescent moon
+      svgEl('path', {
+        d: 'M 36 112 L 36 62 Q 36 35 65.5 22 Q 95 35 95 62 L 95 112 Z',
+        fill: '#120810', 'fill-opacity': 0.68, stroke: goldStroke, 'stroke-width': 1.35
+      }),
+      svgEl('path', {
+        d: 'M 40 109 L 40 63 Q 40 40 65.5 28 Q 91 40 91 63 L 91 109',
+        fill: 'none', stroke: '#e2be7f', 'stroke-opacity': 0.32, 'stroke-width': 0.8
+      }),
+      svgEl('path', {
+        d: 'M 66.5 34 A 6.5 6.5 0 1 0 71.5 44.5 A 5.2 5.2 0 0 1 63.5 35.5 A 6.5 6.5 0 0 0 66.5 34 Z',
+        fill: '#f5dca4', 'fill-opacity': 0.9
+      }),
+      svgEl('circle', { cx: 49, cy: 46, r: 0.9, fill: '#f5dca4', 'fill-opacity': 0.75 }),
+      svgEl('circle', { cx: 82, cy: 48, r: 1, fill: '#f5dca4', 'fill-opacity': 0.8 }),
+      svgEl('circle', { cx: 52, cy: 96, r: 0.8, fill: '#f5dca4', 'fill-opacity': 0.6 }),
+      svgEl('circle', { cx: 80, cy: 94, r: 0.8, fill: '#f5dca4', 'fill-opacity': 0.6 }),
+      // Four glowing stones flanking the arch
+      createStarSpark(29, 50, 3.6, '#f5dca4', 0.95),
+      createStarSpark(102, 50, 3.6, '#f5dca4', 0.95),
+      createStarSpark(29, 92, 3.6, '#f5dca4', 0.95),
+      createStarSpark(102, 92, 3.6, '#f5dca4', 0.95),
+      // Enchanted broken-and-mended gilded heart
+      svgEl('path', {
+        d: 'M 65.5 92 C 65.5 92 46.5 79.5 46.5 66.5 C 46.5 58.8 52.4 54 58.6 54 C 62.3 54 64.5 56.2 65.5 58.6 C 66.5 56.2 68.7 54 72.4 54 C 78.6 54 84.5 58.8 84.5 66.5 C 84.5 79.5 65.5 92 65.5 92 Z',
+        fill: '#5e1c34', 'fill-opacity': 0.82, stroke: goldStroke, 'stroke-width': 1.5, 'stroke-linejoin': 'round'
+      }),
+      svgEl('path', {
+        d: 'M 66.2 59.5 L 62.5 66.5 L 68.2 73.5 L 64.8 87.5',
+        fill: 'none', stroke: '#fbe6b6', 'stroke-width': 1.25, 'stroke-linecap': 'round', 'stroke-linejoin': 'round'
+      }),
+      createStarSpark(65.5, 70, 4.4, '#fff1cc', 0.95),
+      // Rose & thorn base flourish + monogram
+      svgEl('path', {
+        d: 'M 42 120 Q 54 115 65.5 120 Q 77 115 89 120',
+        fill: 'none', stroke: '#e2be7f', 'stroke-opacity': 0.55, 'stroke-width': 0.95
+      }),
+      svgEl('circle', { cx: 65.5, cy: 120, r: 2.3, fill: '#9f344d', stroke: '#f5dca4', 'stroke-width': 0.7 })
+    );
+  } else if (bookId === 'demo') {
+    art.push(
+      // Tall arched library window
+      svgEl('path', {
+        d: 'M 39 102 L 39 55 Q 39 28 65.5 24 Q 92 28 92 55 L 92 102 Z',
+        fill: '#0b1316', 'fill-opacity': 0.85, stroke: goldStroke, 'stroke-width': 1.35
+      }),
+      svgEl('line', { x1: 65.5, y1: 24, x2: 65.5, y2: 102, stroke: '#e2be7f', 'stroke-opacity': 0.42, 'stroke-width': 0.9 }),
+      svgEl('line', { x1: 39, y1: 66, x2: 92, y2: 66, stroke: '#e2be7f', 'stroke-opacity': 0.42, 'stroke-width': 0.9 }),
+      // Two bright flashes ("Dois clarões") outside the window
+      createStarSpark(54, 46, 5.2, '#ffe8a8', 0.98),
+      createStarSpark(78, 53, 4.0, '#ffd980', 0.9),
+      // Open book silhouette on the sill
+      svgEl('path', {
+        d: 'M 40 111 Q 53 105 65.5 111 Q 78 105 91 111 L 91 119 Q 78 113 65.5 119 Q 53 113 40 119 Z',
+        fill: '#f5dca4', 'fill-opacity': 0.16, stroke: goldStroke, 'stroke-width': 1.15, 'stroke-linejoin': 'round'
+      })
+    );
+  } else {
+    art.push(
+      svgEl('path', {
+        d: 'M 66.5 34 A 8 8 0 1 0 73 46.5 A 6.4 6.4 0 0 1 63 35.8 A 8 8 0 0 0 66.5 34 Z',
+        fill: '#f5dca4', 'fill-opacity': 0.9
+      }),
+      createStarSpark(45, 48, 3.2, '#f5dca4', 0.85),
+      createStarSpark(86, 46, 3.2, '#f5dca4', 0.85),
+      svgEl('path', {
+        d: 'M 38 92 Q 52 84 65.5 92 Q 79 84 93 92 L 93 106 Q 79 98 65.5 106 Q 52 98 38 106 Z',
+        fill: '#f5dca4', 'fill-opacity': 0.16, stroke: goldStroke, 'stroke-width': 1.25, 'stroke-linejoin': 'round'
+      })
+    );
+  }
+
+  const monogramText = svgEl('text', {
+    x: 65.5,
+    y: 140,
+    'text-anchor': 'middle',
+    fill: '#f5dca4',
+    'font-family': 'Georgia, "Times New Roman", serif',
+    'font-size': 15,
+    'letter-spacing': 1.5
+  }, initial);
+
+  const svg = svgEl('svg', {
+    class: 'book-monogram-art',
+    viewBox: '0 0 120 160',
+    role: 'presentation',
+    'aria-hidden': 'true'
+  }, defs, ...frame, ...art, monogramText);
+
+  wrap.append(svg);
   return wrap;
+}
+
+function createBookLastRead(book) {
+  const saved = store.getBookProgress(book.data.id);
+  const chapter = book.data.chapters.find(entry => entry.id === saved?.chapterId);
+  if (!chapter) return null;
+
+  const meta = document.createElement('p');
+  meta.className = 'book-last-read';
+  const label = 'Última leitura · ' + chapter.title;
+  meta.textContent = saved.pageNumber ? label + ' · Página ' + saved.pageNumber : label;
+  loadChapterData(book, chapter).then(({ data }) => {
+    const index = data.pages.findIndex(page => page.id === saved.pageId);
+    meta.textContent = index >= 0 ? `${label} · Página ${index + 1} de ${data.pages.length}`
+      : label + ' · Página indisponível nesta edição';
+  }).catch(() => {
+    if (!saved.pageNumber) meta.textContent = label + ' · Página indisponível';
+  });
+  return meta;
 }
 
 function renderLibraryView() {
@@ -799,6 +1069,8 @@ function renderLibraryView() {
     const count = book.data.chapters.length;
     meta.textContent = count === 1 ? '1 capítulo disponível' : `${count} capítulos disponíveis`;
     body.append(meta);
+    const lastRead = createBookLastRead(book);
+    if (lastRead) body.append(lastRead);
 
     const openBtn = document.createElement('button');
     openBtn.type = 'button';
@@ -810,6 +1082,79 @@ function renderLibraryView() {
     body.append(openBtn);
     card.append(body);
     list.append(card);
+  }
+}
+
+function renderFavoritesView() {
+  showView('view-favorites');
+  setStatus('');
+  const heading = el('favorites-heading');
+  heading.focus({ preventScroll: true });
+  window.scrollTo({ top: 0, behavior: 'instant' });
+  const list = el('favorites-list');
+  const status = el('favorites-status');
+  list.replaceChildren();
+  const favorites = store.getPageFavorites();
+  status.textContent = favorites.length ? '' : 'Você ainda não tem páginas favoritas.';
+  const chapters = new Map();
+
+  for (const favorite of favorites) {
+    const { bookId, chapterId, pageId } = favorite;
+    const book = bookMap.get(bookId);
+    const entry = book?.data.chapters.find(chapter => chapter.id === chapterId);
+    const card = document.createElement('li');
+    card.className = 'favorite-card';
+    const title = document.createElement('h2');
+    title.textContent = entry?.title ?? 'Capítulo indisponível';
+    const bookTitle = document.createElement('p');
+    bookTitle.className = 'favorite-meta';
+    bookTitle.textContent = book?.data.title ?? 'Obra indisponível';
+    const preview = document.createElement('p');
+    preview.textContent = entry ? 'Carregando trecho…' : 'O capítulo não está disponível na biblioteca.';
+    const actions = document.createElement('div');
+    actions.className = 'favorite-actions';
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.textContent = 'Remover dos favoritos';
+    remove.setAttribute('aria-label', `Remover dos favoritos · ${title.textContent} · ${pageId}`);
+    remove.onclick = () => {
+      const persisted = store.setPageFavorite(favorite, false);
+      card.remove();
+      status.textContent = !list.children.length ? 'Você ainda não tem páginas favoritas.'
+        : 'Página removida dos favoritos.';
+      if (!persisted) status.textContent += ' Alteração salva apenas nesta sessão.';
+      heading.focus({ preventScroll: true });
+    };
+    actions.append(remove);
+    card.append(title, bookTitle, preview, actions);
+    list.append(card);
+    if (!entry) continue;
+
+    const key = bookId + '/' + chapterId;
+    if (!chapters.has(key)) chapters.set(key, loadChapterData(book, entry));
+    chapters.get(key).then(({ data }) => {
+      if (!card.isConnected) return;
+      const index = data.pages.findIndex(page => page.id === pageId);
+      if (index < 0) {
+        preview.textContent = 'Essa página não está disponível nesta edição.';
+        return;
+      }
+      bookTitle.textContent += ` · Página ${index + 1} de ${data.pages.length}`;
+      const sentences = data.pages[index].blocks[0]?.versions[prefs.level]?.sentences ?? [];
+      const text = sentences.map(sentence => sentence.text).join(' ');
+      const characters = Array.from(text);
+      preview.lang = 'en';
+      preview.textContent = characters.length > 180 ? characters.slice(0, 179).join('').trimEnd() + '…' : text;
+      const link = document.createElement('a');
+      link.className = 'favorites-link';
+      link.href = `#/read/${bookId}/${chapterId}/${pageId}`;
+      link.textContent = 'Abrir página';
+      link.setAttribute('aria-label', `Abrir página ${index + 1} de ${entry.title}`);
+      remove.setAttribute('aria-label', `Remover dos favoritos · ${entry.title} · página ${index + 1}`);
+      actions.prepend(link);
+    }).catch(() => {
+      if (card.isConnected) preview.textContent = 'Abra com conexão para consultar esta página.';
+    });
   }
 }
 
@@ -966,7 +1311,14 @@ function renderBookView(bookId) {
         location.hash = `#/read/${book.data.id}/${firstChapter.id}`;
       };
     }
-    info.append(action);
+    const listening = document.createElement('a');
+    listening.className = 'favorites-link';
+    listening.textContent = 'Ouvir audiolivro';
+    listening.href = `#/listen/${book.data.id}/${(savedChap || firstChapter).id}`;
+    const actions = document.createElement('div');
+    actions.className = 'book-header-actions';
+    actions.append(action, listening);
+    info.append(actions);
   }
   header.append(info);
 
@@ -1008,8 +1360,12 @@ function renderBookView(bookId) {
   });
 }
 
-async function renderReadView(bookId, chapterId, pageId) {
+async function renderReadView(bookId, chapterId, pageId, mode) {
   const request = ++routeLoadId;
+  const wasListening = isAudiobook();
+  const listening = mode === 'listen';
+  clearTimeout(scrollTimer);
+  if (currentChapter && !el('view-reader').hidden) saveCurrentProgress();
   player.stopAll();
   const book = bookMap.get(bookId) || books[0];
   if (!book) {
@@ -1030,12 +1386,13 @@ async function renderReadView(bookId, chapterId, pageId) {
   try {
     const [{ data, url }] = await Promise.all([
       loadChapterData(book, chapterEntry),
-      ensureTerminology(book)
+      listening ? undefined : ensureTerminology(book)
     ]);
     if (request !== routeLoadId) return;
 
     currentChapter = data;
     currentChapterUrl = url;
+    populatePageSelectors(currentChapter);
 
     const saved = store.getBookProgress(book.data.id);
     if (pageId) {
@@ -1048,12 +1405,17 @@ async function renderReadView(bookId, chapterId, pageId) {
       pageIndex = 0;
     }
 
-    const scrollToBlockId = !pageId && saved?.chapterId === currentChapter.id
+    const restoreBlock = !pageId || (wasListening && pageId === saved?.pageId);
+    const scrollToBlockId = !listening && restoreBlock && saved?.chapterId === currentChapter.id
       ? resolveSavedPosition(saved, currentChapter).blockId
       : '';
 
     setStatus('');
-    showView('view-reader');
+    showView(listening ? 'view-audiobook' : 'view-reader');
+    if (listening) {
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      el('audiobook-heading').focus({ preventScroll: true });
+    }
     await showPage({ scrollToBlockId, syncHash: true });
   } catch (error) {
     if (request === routeLoadId) {
@@ -1065,11 +1427,15 @@ async function renderReadView(bookId, chapterId, pageId) {
 async function syncRoute() {
   const hash = location.hash || '#/';
   const parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
-  if (parts[0] === 'read' && parts[1]) {
-    await renderReadView(parts[1], parts[2], parts[3]);
+  if ((parts[0] === 'read' || parts[0] === 'listen') && parts[1]) {
+    await renderReadView(parts[1], parts[2], parts[3], parts[0]);
     return;
   }
   routeLoadId++;
+  if (parts[0] === 'favorites') {
+    renderFavoritesView();
+    return;
+  }
   if (parts[0] === 'book' && parts[1]) {
     renderBookView(parts[1]);
     return;
@@ -1228,11 +1594,15 @@ function bindEvents() {
       ? null : currentChapter?.pages[pageIndex],
     onNavigate: movePage
   });
-  el('toggle-settings').onclick = () => {
-    const panel = el('settings-panel');
-    const next = panel.hidden;
-    panel.hidden = !next;
-    el('toggle-settings').setAttribute('aria-expanded', String(next));
+  el('toggle-settings').onclick = () => setSettingsOpen(el('settings-panel').hidden);
+  el('favorite-page').onclick = () => {
+    const ref = currentPageFavorite();
+    if (!ref) return;
+    const favorite = !store.isPageFavorite(ref);
+    const persisted = store.setPageFavorite(ref, favorite);
+    updateFavoritePage();
+    el('favorite-feedback').textContent = (favorite ? 'Página adicionada aos favoritos.' : 'Página removida dos favoritos.')
+      + (persisted ? '' : ' Alteração salva apenas nesta sessão.');
   };
 
   for (const btn of document.querySelectorAll('[data-theme-choice]')) {
@@ -1262,11 +1632,6 @@ function bindEvents() {
   el('translation').onchange = () => onTranslationToggle(el('translation').checked);
   el('toggle-translation').onclick = () => onTranslationToggle(!prefs.showTranslation);
 
-  el('voice-select').onchange = () => {
-    prefs = store.savePreferences({ voiceURI: el('voice-select').value });
-    player.setVoice(prefs.voiceURI);
-  };
-
   el('rate-select').onchange = () => {
     prefs = store.savePreferences({ rate: Number(el('rate-select').value) });
     applyPreferences();
@@ -1290,6 +1655,24 @@ function bindEvents() {
 
   el('prev').onclick = () => movePage(-1);
   el('next').onclick = () => movePage(1);
+  el('audiobook-prev').onclick = () => movePage(-1);
+  el('audiobook-next').onclick = () => movePage(1);
+  el('header-page-pill').onchange = () => goToPage(Number(el('header-page-pill').value));
+  el('page-select').onchange = () => goToPage(Number(el('page-select').value));
+
+  el('sleep-timer').onchange = event => {
+    const minutes = Number(event.target.value);
+    if (!minutes) {
+      sleepTimer.clear();
+      el('sleep-timer-status').textContent = 'Temporizador desativado.';
+      return;
+    }
+    const deadline = sleepTimer.start(minutes);
+    const time = new Date(deadline).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    el('sleep-timer-status').textContent = `Pausa programada para ${time}.`;
+  };
+  el('track').addEventListener('timeupdate', () => sleepTimer.check());
+  el('track').addEventListener('play', () => sleepTimer.check());
 
   el('end-to-book').onclick = () => {
     if (currentBook) location.hash = `#/book/${currentBook.data.id}`;
@@ -1330,9 +1713,10 @@ function bindEvents() {
       if (el('lightbox').open) closeLightbox();
       else if (!el('help-panel').hidden) closeHelp();
       else if (immersive.isActive()) immersive.setActive(false);
+      else if (!el('settings-panel').hidden) setSettingsOpen(false);
       return;
     }
-    if (el('view-reader').hidden || !el('help-panel').hidden || el('lightbox').open) return;
+    if ((el('view-reader').hidden && !isAudiobook()) || !el('help-panel').hidden || el('lightbox').open) return;
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     const tag = document.activeElement?.tagName;
     if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
@@ -1351,6 +1735,7 @@ function bindEvents() {
 
   window.addEventListener('hashchange', () => { syncRoute(); });
   document.addEventListener('visibilitychange', () => {
+    sleepTimer.check();
     if (document.visibilityState === 'hidden') player.savePosition();
   });
   window.addEventListener('pagehide', () => {
@@ -1358,7 +1743,8 @@ function bindEvents() {
     player.stopAll();
   });
   window.addEventListener('pageshow', event => {
-    if (event.persisted && currentChapter && !el('view-reader').hidden) {
+    if (event.persisted && currentChapter && (!el('view-reader').hidden || isAudiobook())) {
+      sleepTimer.check();
       showPage({ syncHash: false });
     }
   });
@@ -1366,7 +1752,6 @@ function bindEvents() {
 
 async function start() {
   applyPreferences();
-  populateVoiceSelect();
   bindEvents();
 
   setStatus('Carregando biblioteca…');

@@ -147,6 +147,10 @@ test('createStore persiste preferências e progresso e sobrevive a armazenamento
   store.saveProgress({ bookId: 'fanfic', chapterId: 'ch-001', pageId: 'p003', blockId: 'b005', level: 'intermediate' });
   assert.equal(store.getBookProgress('fanfic').pageId, 'p003');
   assert.equal(store.getLastProgress().blockId, 'b005');
+  store.saveProgress({ bookId: 'fanfic', chapterId: 'ch-002', pageId: 'p025', pageNumber: 14 });
+  assert.equal(createStore(mockStorage).getBookProgress('fanfic').pageNumber, 14);
+  store.saveProgress({ bookId: 'demo', chapterId: 'ch-001', pageId: 'p001', pageNumber: 0 });
+  assert.equal(store.getBookProgress('demo').pageNumber, undefined);
 
   const brokenStorage = {
     getItem() { throw new Error('blocked'); },

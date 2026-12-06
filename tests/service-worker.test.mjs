@@ -44,7 +44,7 @@ function setup() {
     registration: { scope },
     addEventListener: (name, callback) => listeners.set(name, callback)
   };
-  const executable = source.replace(/^import .+\n/, '').replace('__APP_BUILD__', 'versao-atual');
+  const executable = source.replace(/^import .+\r?\n/, '').replace('__APP_BUILD__', 'versao-atual');
   runInNewContext(executable, {
     self, caches, URL, Request, Response, AbortSignal, fetch, audioRange, downloadHeader,
     createDownloads: scope => createDownloads(scope, { storage: caches, network: fetch })
@@ -64,6 +64,7 @@ test('o worker prepara apenas a interface e mantém o escopo no subcaminho', asy
   const precache = app.requests.map(({ request }) => request.url);
   assert.ok(precache.includes(scope + 'reader.html'));
   assert.ok(precache.includes(scope + 'manifest.webmanifest'));
+  assert.ok(precache.includes(scope + 'js/sleep-timer.mjs'));
   assert.ok(precache.every(url => url.startsWith(scope) && !url.startsWith(scope + 'content/')));
   assert.ok(app.requests.every(({ request }) => request.cache === 'reload'));
   app.setNetwork(() => { throw new Error('offline'); });

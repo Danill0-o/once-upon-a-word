@@ -2,6 +2,7 @@ const PREFIX = 'ouaw:v1:';
 const PREFS_KEY = PREFIX + 'prefs';
 const PROGRESS_KEY = PREFIX + 'progress';
 const AUDIO_KEY = PREFIX + 'audio:';
+const FAVORITES_KEY = PREFIX + 'page-favorites';
 
 const VALID_THEMES = new Set(['light', 'sepia', 'dark']);
 const VALID_LEVELS = new Set(['simple', 'intermediate', 'literal']);
@@ -12,7 +13,6 @@ export const DEFAULT_PREFS = Object.freeze({
   fontSize: 20,
   level: 'simple',
   showTranslation: false,
-  voiceURI: '',
   rate: 1,
   followCues: false,
   autoAdvance: false
@@ -36,7 +36,6 @@ function sanitizePrefs(raw) {
     fontSize: clampFontSize(src.fontSize),
     level: VALID_LEVELS.has(src.level) ? src.level : DEFAULT_PREFS.level,
     showTranslation: Boolean(src.showTranslation),
-    voiceURI: typeof src.voiceURI === 'string' ? src.voiceURI : DEFAULT_PREFS.voiceURI,
     rate: normalizeRate(src.rate),
     followCues: Boolean(src.followCues),
     autoAdvance: src.autoAdvance === true
@@ -54,10 +53,23 @@ function sanitizeProgressEntry(raw) {
     bookId: raw.bookId,
     chapterId: raw.chapterId,
     pageId: raw.pageId,
+    ...(Number.isSafeInteger(raw.pageNumber) && raw.pageNumber > 0 ? { pageNumber: raw.pageNumber } : {}),
     blockId: typeof raw.blockId === 'string' ? raw.blockId : '',
     level: VALID_LEVELS.has(raw.level) ? raw.level : DEFAULT_PREFS.level,
     updatedAt: Number.isFinite(raw.updatedAt) ? raw.updatedAt : 0
   };
+}
+
+function sanitizeFavorite(raw) {
+  const { bookId, chapterId, pageId } = raw ?? {};
+  if (typeof bookId !== 'string' || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(bookId)
+      || typeof chapterId !== 'string' || !/^ch-\d{3,}$/.test(chapterId)
+      || typeof pageId !== 'string' || !/^p\d{3,}$/.test(pageId)) return null;
+  return { bookId, chapterId, pageId };
+}
+
+function favoriteKey({ bookId, chapterId, pageId }) {
+  return [bookId, chapterId, pageId].join('/');
 }
 
 function probeStorage(storage) {
@@ -85,6 +97,8 @@ export function createStore(storage) {
   const memoryAudio = new Map();
   let memoryPrefs = { ...DEFAULT_PREFS };
   let memoryProgress = { schemaVersion: 1, lastBookId: '', books: {} };
+  let memoryFavorites = [];
+  let sessionFavorites = !available;
 
   function readJson(key) {
     if (!available) return null;
@@ -200,6 +214,36 @@ export function createStore(storage) {
     } catch { return false; }
   }
 
+  function getPageFavorites() {
+    if (!sessionFavorites) {
+      const stored = readJson(FAVORITES_KEY);
+      const entries = new Map();
+      for (const raw of Array.isArray(stored) ? stored : []) {
+        const entry = sanitizeFavorite(raw);
+        if (entry) entries.set(favoriteKey(entry), entry);
+      }
+      memoryFavorites = [...entries.values()];
+    }
+    return memoryFavorites.map(entry => ({ ...entry }));
+  }
+
+  function isPageFavorite(ref) {
+    const entry = sanitizeFavorite(ref);
+    return Boolean(entry && getPageFavorites().some(item => favoriteKey(item) === favoriteKey(entry)));
+  }
+
+  function setPageFavorite(ref, favorite) {
+    const entry = sanitizeFavorite(ref);
+    if (!entry) return false;
+    const key = favoriteKey(entry);
+    const existing = getPageFavorites();
+    const withoutEntry = existing.filter(item => favoriteKey(item) !== key);
+    if (Boolean(favorite) === (existing.length !== withoutEntry.length)) return !sessionFavorites;
+    memoryFavorites = favorite ? [entry, ...withoutEntry] : withoutEntry;
+    sessionFavorites = !writeJson(FAVORITES_KEY, memoryFavorites);
+    return !sessionFavorites;
+  }
+
   return {
     available,
     getPreferences,
@@ -208,6 +252,9 @@ export function createStore(storage) {
     getBookProgress,
     getLastProgress,
     saveProgress,
+    getPageFavorites,
+    isPageFavorite,
+    setPageFavorite,
     getAudioPosition,
     saveAudioPosition
   };

@@ -43,7 +43,7 @@ jobs:
           cp index.html reader.html manifest.webmanifest .nojekyll _site/
           sed "s/__APP_BUILD__/${GITHUB_SHA}/g" sw.js > _site/sw.js
           cp -R assets css js content _site/
-          rm -rf _site/content/books/*/.audio-work
+          rm -rf _site/content/books/*/.audio-work _site/content/books/demo
 
       - name: Configure Pages
         uses: actions/configure-pages@v5

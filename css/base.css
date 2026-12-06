@@ -179,6 +179,28 @@ body {
   white-space: nowrap;
 }
 
+.page-pill-select {
+  height: 44px;
+  min-height: 44px;
+  max-width: 6.4rem;
+  padding: 0 0.65rem;
+  border-color: rgba(226, 190, 127, 0.38);
+  background-color: var(--chrome-bg);
+  color: var(--chrome-text);
+  line-height: 42px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.page-pill-select option {
+  background: var(--chrome-bg);
+  color: var(--chrome-text);
+}
+
+.page-pill-select[hidden] {
+  display: none;
+}
+
 .icon-pill-btn {
   min-height: 44px;
   min-width: 44px;
@@ -325,7 +347,7 @@ body {
   margin: 1.25rem 0 0.75rem;
 }
 
-.reader :is(select, button),
+.reader :is(select, button):where(:not(.audio-bar *)),
 .help-panel button,
 .lightbox button {
   font-family: var(--font-ui);
@@ -339,26 +361,26 @@ body {
   max-width: 100%;
 }
 
-.reader button:enabled,
+.reader button:enabled:where(:not(.audio-bar *)),
 .help-panel button:enabled,
 .lightbox button:enabled {
   cursor: pointer;
 }
 
-.reader button:disabled,
+.reader button:disabled:where(:not(.audio-bar *)),
 .help-panel button:disabled {
   opacity: 0.48;
   cursor: not-allowed;
 }
 
-.reader button.primary-btn {
+.reader button.primary-btn:where(:not(.audio-bar *)) {
   background: var(--accent);
   color: var(--accent-contrast);
   border-color: var(--accent);
   font-weight: 600;
 }
 
-.reader label {
+.reader label:where(:not(.audio-bar *)) {
   font-family: var(--font-ui);
   font-size: 0.92rem;
   color: var(--text);
@@ -368,7 +390,7 @@ body {
   min-height: 44px;
 }
 
-.reader label:has(input[type="checkbox"]) {
+.reader label:has(input[type="checkbox"]):where(:not(.audio-bar *)) {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
@@ -451,11 +473,12 @@ body {
 
 .book-cover,
 .book-monogram {
-  width: 5.5rem;
+  width: 5.75rem;
   aspect-ratio: 3 / 4;
-  border-radius: 0.55rem;
+  border-radius: 0.3rem 0.65rem 0.65rem 0.3rem;
   border: 1px solid var(--border);
   flex: none;
+  box-shadow: 0 8px 18px rgba(24, 14, 18, 0.2);
 }
 
 .book-cover {
@@ -463,23 +486,15 @@ body {
 }
 
 .book-monogram {
+  padding: 0;
+  overflow: hidden;
   background: var(--surface-soft);
-  display: grid;
-  place-items: center;
-  align-content: center;
-  gap: 0.25rem;
-  color: var(--gold-text);
-  font-family: var(--font-display);
 }
 
-.book-monogram-star {
-  font-size: 0.85rem;
-}
-
-.book-monogram-letter {
-  font-size: 1.9rem;
-  line-height: 1;
-  color: var(--accent);
+.book-monogram-art {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 .book-card-body,
@@ -503,6 +518,14 @@ body {
   margin: 0.3rem 0;
   color: var(--text-muted);
   font-size: 0.96rem;
+  line-height: 1.5;
+}
+
+.book-last-read {
+  margin: 0.55rem 0 0.3rem;
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 0.9rem;
   line-height: 1.5;
 }
 
@@ -679,6 +702,49 @@ button[aria-pressed="true"] {
   display: grid;
   gap: 0.45rem;
 }
+
+.favorites-link {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  color: var(--accent);
+  font-family: var(--font-ui);
+  font-size: 0.94rem;
+  text-underline-offset: 0.2em;
+}
+
+.reading-favorites, .favorite-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem 1rem;
+}
+
+.reading-favorites { justify-content: center; }
+
+.favorites-list {
+  list-style: none;
+  display: grid;
+  gap: 0.8rem;
+  margin: 1rem 0;
+  padding: 0;
+}
+
+.favorite-card {
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.85rem;
+  background: var(--surface);
+}
+
+.favorite-card :is(h2, p) { margin: 0 0 0.5rem; }
+.favorite-meta, .favorite-feedback {
+  color: var(--text-muted);
+  font-family: var(--font-ui);
+  font-size: 0.88rem;
+}
+.favorite-feedback { margin: 0; }
+.favorite-feedback:empty { position: absolute; }
 
 .immersive-toolbar { display: none; }
 
@@ -903,7 +969,7 @@ body[data-immersive] .immersive-toolbar {
 
 .page-nav {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 0.5rem;
   margin: 1.5rem 0 1rem;
@@ -912,11 +978,28 @@ body[data-immersive] .immersive-toolbar {
 .page-nav #prev { justify-self: start; }
 .page-nav #next { justify-self: end; }
 
-.page-counter {
+.reader .page-select {
+  justify-self: center;
+  min-width: 0;
+  max-width: 100%;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 0.85rem !important;
+  border-radius: 999px !important;
+  background-color: var(--surface);
+  color: var(--text);
   font-family: var(--font-ui);
-  font-size: 0.85rem;
-  color: var(--text-muted);
+  font-size: 0.86rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 42px;
+  white-space: nowrap;
   text-align: center;
+  cursor: pointer;
+}
+
+.reader .page-select option {
+  background: var(--surface);
+  color: var(--text);
 }
 
 .chapter-end {
@@ -959,6 +1042,66 @@ body[data-immersive] .immersive-toolbar {
 }
 
 .audio-bar[hidden] { display: none; }
+
+.book-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.audiobook {
+  max-width: 32rem;
+  margin-inline: auto;
+  text-align: center;
+}
+
+.audiobook-page {
+  font-family: var(--font-ui);
+  font-size: 0.9rem;
+}
+
+.audiobook .audio-bar {
+  position: static;
+  max-height: none;
+  padding: 1rem;
+  border: 1px solid var(--chrome-gold);
+  border-radius: 1rem;
+}
+
+.audiobook .audio-transport { justify-content: center; }
+.audiobook #pronounce { display: none; }
+
+.audiobook .hero-play-btn {
+  width: 60px !important;
+  height: 60px !important;
+}
+
+.page-nav.audiobook-nav {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.audiobook-nav a {
+  grid-column: 1 / -1;
+  justify-self: center;
+}
+
+.audiobook-nav a[hidden] { display: none; }
+
+.audiobook-timer {
+  font-family: var(--font-ui);
+}
+
+.audiobook-timer select {
+  min-height: 44px;
+  margin-inline-start: 0.5rem;
+}
+
+.audiobook-timer p {
+  min-height: 1.5em;
+  margin-block: 0.4rem 0;
+  font-size: 0.9rem;
+}
 
 .audio-inner {
   max-width: 65ch;
@@ -1265,10 +1408,12 @@ body[data-immersive] .immersive-toolbar {
 @media (max-width: 380px) {
   .app-bar-inner, .app-bar-actions { gap: 0.35rem; }
   .app-bar-title .icon-svg { display: none; }
+  .page-pill-select { max-width: 5.5rem; padding: 0 0.5rem; font-size: 0.8rem; }
   .audio-transport { justify-content: center; }
   .level-tabs button { padding-inline: 0.25rem; overflow-wrap: anywhere; }
   .page-nav { gap: 0.3rem; }
-  .page-nav button { padding-inline: 0.5rem; }
+  .page-nav button { padding-inline: 0.5rem; font-size: 0.84rem; }
+  .reader .page-select { padding: 0 0.6rem !important; font-size: 0.8rem; }
 }
 
 @media (orientation: landscape) and (max-height: 450px) and (min-width: 600px) {

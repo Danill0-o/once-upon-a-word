@@ -88,6 +88,24 @@ test('pausa, pronúncia pontual e saída não disparam avanço', async () => {
   assert.deepEqual(completed, []);
 });
 
+test('a pausa programada cancela o avanço pendente e deixa a faixa pronta para retomar', async () => {
+  const store = createStore(null);
+  const { player, audio, load, metadata, end, completed, elements } = setupPlayer(store);
+  const pending = load({ autoPlay: () => true });
+  player.pausePlayback();
+  await pending;
+  assert.equal(audio.playCalls, 0);
+  assert.match(audio.src, /p001-simple\.mp3/);
+  metadata(40);
+  elements.playPauseBtn.onclick();
+  audio.currentTime = 10.35;
+  player.pausePlayback();
+  assert.equal(audio.paused, true);
+  assert.equal(audio.currentTime, 10.35);
+  end();
+  assert.deepEqual(completed, []);
+});
+
 test('bloqueio do navegador mantém o MP3 pronto para tocar manualmente', async () => {
   const { audio, load, end, completed, elements } = setupPlayer();
   audio.rejectPlay = true;

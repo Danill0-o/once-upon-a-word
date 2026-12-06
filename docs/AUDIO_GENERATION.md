@@ -26,7 +26,7 @@ npm run audio:generate -- content/books/demo/chapters/ch-001.json --page p001 --
 npm run audio:test
 ```
 
-O primeiro comando estima as três faixas sem rede. O segundo testa ADC e síntese real ao confirmar **SIM** em um terminal interativo. Ele regrava apenas a versão simples da primeira página demonstrativa e salva `content/books/demo/audio/ch-001-p001-simple.mp3`. Para escutar, execute `npm run dev`, abra o endereço exibido e escolha **Abrir leitura**. Se houver falha de autenticação, confira a conta ADC, o projeto de cota, a API e o faturamento.
+O primeiro comando estima as três faixas sem rede. O segundo testa ADC e síntese real ao confirmar **SIM** em um terminal interativo. Ele regrava apenas a versão simples da primeira página demonstrativa e salva `content/books/demo/audio/ch-001-p001-simple.mp3`. Abra esse arquivo em um player de áudio local para escutar. Se houver falha de autenticação, confira a conta ADC, o projeto de cota, a API e o faturamento.
 
 ## Gerar conteúdo aprovado
 

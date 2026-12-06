@@ -49,7 +49,7 @@ export function bindPageSwipe(surface, { getPage, onNavigate, viewport = window 
     const dx = touch.clientX - start.x;
     const dy = Math.abs(touch.clientY - start.y);
     if (Math.abs(dx) >= start.distance && dy <= VERTICAL_TOLERANCE && Math.abs(dx) >= dy * HORIZONTAL_RATIO) {
-      onNavigate(dx < 0 ? 1 : -1);
+      onNavigate(dx > 0 ? 1 : -1);
     }
   }
 

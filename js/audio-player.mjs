@@ -32,7 +32,6 @@ export function createAudioPlayer({ audioEl, speech, elements, onCueChange, onPa
   let currentPage = null;
   let currentLevel = 'simple';
   let currentRate = 1;
-  let currentVoiceURI = '';
   let currentFollowCues = false;
   let currentCues = [];
   let mode = 'speech';
@@ -115,9 +114,8 @@ export function createAudioPlayer({ audioEl, speech, elements, onCueChange, onPa
       || (speech.supported ? 'Voz do dispositivo' : 'Narração indisponível neste dispositivo.');
   }
 
-  function stopAll() {
+  function pausePlayback() {
     savePosition();
-    renderId++;
     playIntent++;
     completionArmed = false;
     speech.stop();
@@ -125,7 +123,12 @@ export function createAudioPlayer({ audioEl, speech, elements, onCueChange, onPa
     updatePlayButton();
   }
 
-  async function loadPage({ chapter, chapterUrl, page, level, rate, voiceURI, followCues, autoPlay }) {
+  function stopAll() {
+    renderId++;
+    pausePlayback();
+  }
+
+  async function loadPage({ chapter, chapterUrl, page, level, rate, followCues, autoPlay }) {
     savePosition();
     const request = ++renderId;
     const intent = ++playIntent;
@@ -133,7 +136,6 @@ export function createAudioPlayer({ audioEl, speech, elements, onCueChange, onPa
     currentPage = page;
     currentLevel = level;
     currentRate = rate ?? currentRate;
-    currentVoiceURI = voiceURI ?? currentVoiceURI;
     currentFollowCues = Boolean(followCues);
 
     speech.stop();
@@ -203,7 +205,7 @@ export function createAudioPlayer({ audioEl, speech, elements, onCueChange, onPa
     completionArmed = false;
     if (!audioEl.paused) audioEl.pause();
     updatePlayButton();
-    return speech.speak(cleanParts, { voiceURI: currentVoiceURI, rate: currentRate, onComplete });
+    return speech.speak(cleanParts, { rate: currentRate, onComplete });
   }
 
   function speakSnippet(text) {
@@ -223,10 +225,6 @@ export function createAudioPlayer({ audioEl, speech, elements, onCueChange, onPa
   function setRate(rate) {
     currentRate = rate;
     audioEl.playbackRate = rate;
-  }
-
-  function setVoice(voiceURI) {
-    currentVoiceURI = voiceURI;
   }
 
   function setFollowCues(enabled) {
@@ -345,8 +343,8 @@ export function createAudioPlayer({ audioEl, speech, elements, onCueChange, onPa
     speakSnippet,
     speakPage,
     setRate,
-    setVoice,
     setFollowCues,
+    pausePlayback,
     stopAll,
     savePosition,
     updateSpeechControls,

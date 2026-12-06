@@ -34,7 +34,7 @@ function setup() {
   return { send, viewport, selection, state, steps, swipeEnabled: () => swipeSurface };
 }
 
-test('deslizes horizontais viram uma página por gesto, nos dois sentidos', () => {
+test('deslizar à esquerda volta e deslizar à direita avança, uma página por gesto', () => {
   const { send, steps } = setup();
   send('touchstart', 0, [touch(300, 200)]);
   send('touchmove', 75, [touch(225, 207)]);
@@ -42,7 +42,7 @@ test('deslizes horizontais viram uma página por gesto, nos dois sentidos', () =
   send('touchend', 182, [], [touch(100, 218)]);
   send('touchstart', 250, [touch(79, 202)]);
   send('touchend', 425, [], [touch(273, 221)]);
-  assert.deepEqual(steps, [1, -1]);
+  assert.deepEqual(steps, [-1, 1]);
 });
 
 test('rolagem vertical e mudança de página durante o toque cancelam um deslize', () => {
